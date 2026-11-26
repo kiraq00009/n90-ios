@@ -48,7 +48,11 @@ struct N90App: App {
             .environment(\.layoutDirection, .rightToLeft)
             .environment(\.locale, AR)
             .preferredColorScheme(.dark)
-            .task { await Teams.load(); ready = true }
+            .task {
+                // أسماء الأندية بالعربيّ: ننتظرها 4 ثواني كحدّ أقصى حتى ما تعلگ الشاشة
+                Task { await Teams.load(); ready = true }
+                try? await Task.sleep(nanoseconds: 4_000_000_000); ready = true
+            }
         }
     }
 }
