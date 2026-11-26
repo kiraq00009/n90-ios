@@ -37,9 +37,9 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
           xcrun simctl launch "$UDID" watch.dawwirli.n90; sleep 25; xcrun simctl terminate "$UDID" watch.dawwirli.n90 || true
-          for t in m t n live; do
-            xcrun simctl launch "$UDID" watch.dawwirli.n90 -tab $t; sleep 20
-            xcrun simctl io "$UDID" screenshot shots/$t.png; xcrun simctl terminate "$UDID" watch.dawwirli.n90 || true
+          for t in m t n live m; do
+            xcrun simctl launch "$UDID" watch.dawwirli.n90 -tab $t; sleep 30
+            xcrun simctl io "$UDID" screenshot shots/$t-$RANDOM.png; xcrun simctl terminate "$UDID" watch.dawwirli.n90 || true
           done
           ls -la shots
       - uses: actions/upload-artifact@v4
