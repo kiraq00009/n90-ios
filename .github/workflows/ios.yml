@@ -19,3 +19,28 @@ jobs:
           mkdir -p Payload && cp -R "$APP" Payload/ && zip -qr N90-unsigned.ipa Payload && ls -lh N90-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with: { name: N90-ipa, path: N90-unsigned.ipa, if-no-files-found: error }
+  shots:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build for simulator
+        run: |
+          xcodebuild -project N90.xcodeproj -scheme N90 -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath sd CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -n "error:" sim.log | head -60; exit 1; }
+      - name: Run + screenshots
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          APP=$(find sd/Build/Products -name "N90.app" | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          xcrun simctl launch "$UDID" watch.dawwirli.n90; sleep 25; xcrun simctl terminate "$UDID" watch.dawwirli.n90 || true
+          for t in m t n live; do
+            xcrun simctl launch "$UDID" watch.dawwirli.n90 -tab $t; sleep 20
+            xcrun simctl io "$UDID" screenshot shots/$t.png; xcrun simctl terminate "$UDID" watch.dawwirli.n90 || true
+          done
+          ls -la shots
+      - uses: actions/upload-artifact@v4
+        with: { name: N90-shots, path: shots, if-no-files-found: error }

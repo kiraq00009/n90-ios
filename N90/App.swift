@@ -10,7 +10,7 @@ enum Route: Hashable {
 /* إشعار التذكير لمّا ينداس يفتح المباراة */
 final class Nav: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = Nav()
-    @Published var tab = "m"
+    @Published var tab = UserDefaults.standard.string(forKey: "tab") ?? "m"   // -tab n لصور الاختبار
     @Published var path = NavigationPath()
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([.banner, .sound]) }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
