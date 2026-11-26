@@ -1,0 +1,351 @@
+import Foundation
+
+/* ——— الشبكة: كاش بالذاكرة لمدّة ttl + نسخة على القرص تنعرض إذا النت انقطع ——— */
+enum Net {
+    static let SITE = "https://premium.dawwirli.watch"
+    static var API: String { SITE + "/90min/api" }
+    static let ESPN = "https://site.api.espn.com/apis"
+    private static var mem: [String: (Date, Data)] = [:]
+    private static let lock = NSLock()
+    private static let dir: URL = {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("net")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }()
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.timeoutIntervalForRequest = 15
+        c.httpAdditionalHeaders = ["User-Agent": "N90-iOS/2.0", "Accept-Language": "ar"]
+        return URLSession(configuration: c)
+    }()
+
+    private static func file(_ u: String) -> URL {
+        var h: UInt64 = 1469598103934665603
+        for b in u.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
+        return dir.appendingPathComponent(String(h, radix: 16))
+    }
+
+    private static func fetch(_ u: String) async throws -> Data {
+        guard let url = URL(string: u) else { throw URLError(.badURL) }
+        let (d, r) = try await session.data(from: url)
+        if let h = r as? HTTPURLResponse, !(200...299).contains(h.statusCode) { throw URLError(.badServerResponse) }
+        return d
+    }
+
+    static func data(_ u: String, ttl: TimeInterval = 30) async throws -> Data {
+        lock.lock(); let hit = mem[u]; lock.unlock()
+        if let hit, Date().timeIntervalSince(hit.0) < ttl { return hit.1 }
+        do {
+            var d: Data
+            do { d = try await fetch(u) } catch {
+                if u.hasPrefix(API) { d = try await fetch(ESPN + u.dropFirst(API.count)) } else { throw error }
+            }
+            lock.lock(); mem[u] = (Date(), d); lock.unlock()
+            try? d.write(to: file(u))
+            return d
+        } catch {
+            if let old = try? Data(contentsOf: file(u)) { return old }
+            throw error
+        }
+    }
+
+    static func json(_ u: String, ttl: TimeInterval = 30) async throws -> [String: Any] {
+        let d = try await data(u, ttl: ttl)
+        guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw URLError(.cannotParseResponse) }
+        return j
+    }
+}
+
+/* ——— مساعدات JSON ——— */
+typealias J = [String: Any]
+extension Dictionary where Key == String, Value == Any {
+    func s(_ k: String) -> String {
+        if let v = self[k] as? String { return v }
+        if let v = self[k] as? NSNumber { return v.stringValue }
+        return ""
+    }
+    func o(_ k: String) -> J? { self[k] as? J }
+    func a(_ k: String) -> [J] { self[k] as? [J] ?? [] }
+    func b(_ k: String) -> Bool { (self[k] as? Bool) ?? ((self[k] as? NSNumber)?.boolValue ?? false) }
+}
+
+/* ——— البطولات (نفس ترتيب الموقع) ——— */
+let LEAGUES: [(String, String)] = [
+    ("uefa.champions", "دوري أبطال أوروبا"), ("eng.1", "الدوري الإنجليزي"), ("esp.1", "الدوري الإسباني"),
+    ("ita.1", "الدوري الإيطالي"), ("ger.1", "الدوري الألماني"), ("fra.1", "الدوري الفرنسي"),
+    ("ksa.1", "دوري روشن السعودي"), ("uefa.europa", "الدوري الأوروبي"), ("uefa.europa.conf", "دوري المؤتمر الأوروبي"),
+    ("afc.champions", "دوري أبطال آسيا للنخبة"), ("caf.champions", "دوري أبطال أفريقيا"), ("esp.copa_del_rey", "كأس ملك إسبانيا"),
+    ("eng.fa", "كأس الاتّحاد الإنجليزي"), ("eng.league_cup", "كأس الرابطة الإنجليزيّة"), ("ita.coppa_italia", "كأس إيطاليا"),
+    ("ger.dfb_pokal", "كأس ألمانيا"), ("fra.coupe_de_france", "كأس فرنسا"), ("fifa.world", "كأس العالم"),
+    ("fifa.friendly", "مباريات وديّة دوليّة"),
+]
+let LNAME: [String: String] = Dictionary(uniqueKeysWithValues: LEAGUES)
+let LPRIO: [String: Int] = Dictionary(uniqueKeysWithValues: LEAGUES.enumerated().map { ($0.element.0, $0.offset) })
+let TABLES = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "ksa.1", "uefa.champions"]
+@MainActor var LLOGO: [String: String] = [:]
+
+struct Side: Hashable { var id, name, en, logo, score: String; var win: Bool }
+struct Match: Identifiable, Hashable {
+    var id, slug: String; var date: Date; var state, sname, clock, detail: String; var h, a: Side; var venue: String
+}
+
+/* ——— الأسماء العربيّة للأندية من teams.js بالموقع ——— */
+enum Teams {
+    static var map: [String: String] = [:]
+    static func load() async {
+        guard let d = try? await Net.data(Net.SITE + "/90min/teams.js", ttl: 86400), let t = String(data: d, encoding: .utf8) else { return }
+        guard let rx = try? NSRegularExpression(pattern: #"'((?:[^'\\]|\\.)+)'\s*:\s*'((?:[^'\\]|\\.)+)'"#) else { return }
+        var m: [String: String] = [:]
+        let ns = t as NSString
+        for r in rx.matches(in: t, range: NSRange(location: 0, length: ns.length)) {
+            m[ns.substring(with: r.range(at: 1)).replacingOccurrences(of: "\\'", with: "'")] = ns.substring(with: r.range(at: 2))
+        }
+        map = m
+    }
+    static func ar(_ t: J?) -> String {
+        guard let t else { return "" }
+        let dn = t.s("displayName"), n = t.s("name"), sn = t.s("shortDisplayName")
+        return map[dn] ?? map[n] ?? map[sn] ?? (sn.isEmpty ? dn : sn)
+    }
+}
+
+func img(_ u: String?, _ w: Int = 96) -> String {
+    guard let u, !u.isEmpty else { return "" }
+    guard let r = u.range(of: #"^https?://a\.espncdn\.com/(i/.+?\.png)"#, options: [.regularExpression, .caseInsensitive]) else { return u }
+    let path = u[r].replacingOccurrences(of: #"^https?://a\.espncdn\.com/"#, with: "", options: .regularExpression)
+    return "https://a.espncdn.com/combiner/i?img=/\(path)&w=\(w)&h=\(w)"
+}
+
+private let ISO: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd'T'HH:mm"; return f }()
+private func iso(_ s: String) -> Date { ISO.date(from: String(s.prefix(16))) ?? .distantPast }
+
+private func side(_ x: J?) -> Side {
+    let t = x?.o("team") ?? [:]
+    var score = ""
+    if let sc = x?["score"] as? J { score = sc.s("displayValue") } else if let x { score = x.s("score") }
+    var logo = t.s("logo"); if logo.isEmpty { logo = t.a("logos").first?.s("href") ?? "" }
+    return Side(id: t.s("id"), name: Teams.ar(t), en: t.s("displayName"), logo: img(logo), score: score, win: x?.b("winner") ?? false)
+}
+
+func parseEvent(_ e: J, _ slug: String) -> Match {
+    let c = e.a("competitions").first ?? e
+    let cs = c.a("competitors")
+    var H = cs.first { $0.s("homeAway") == "home" }, A = cs.first { $0.s("homeAway") == "away" }
+    if H == nil, cs.count > 0 { H = cs[0] }
+    if A == nil, cs.count > 1 { A = cs[1] }
+    let st = c.o("status") ?? e.o("status") ?? [:]
+    let ty = st.o("type") ?? [:]
+    let ds = e.s("date").isEmpty ? c.s("date") : e.s("date")
+    let state = ty.s("state").isEmpty ? "pre" : ty.s("state")
+    return Match(id: e.s("id"), slug: slug, date: iso(ds), state: state, sname: ty.s("name"), clock: st.s("displayClock"),
+                 detail: ty.s("shortDetail"), h: side(H), a: side(A), venue: c.o("venue")?.s("fullName") ?? "")
+}
+
+/* حالة المباراة: نوع (live/ft/pre/off) + نصّ */
+func status(_ m: Match) -> (String, String) {
+    func has(_ p: String, _ s: String) -> Bool { s.range(of: p, options: .regularExpression) != nil }
+    if m.sname.contains("POSTPONED") { return ("off", "مؤجّلة") }
+    if has("CANCEL|ABANDON|FORFEIT", m.sname) { return ("off", "ملغاة") }
+    if m.state == "in" {
+        if m.sname.contains("HALFTIME") { return ("live", "استراحة") }
+        if has("SHOOTOUT|PENALTY", m.sname) { return ("live", "ركلات الترجيح") }
+        return ("live", (!m.clock.isEmpty && m.clock != "0'") ? m.clock : "مباشر")
+    }
+    if m.state == "post" { return ("ft", has("AET|PEN|EXTRA|SHOOTOUT", m.sname + " " + m.detail) ? "انتهت بعد الإضافيّ" : "انتهت") }
+    return ("pre", hm(m.date))
+}
+
+let AR = Locale(identifier: "ar@numbers=latn")
+func hm(_ d: Date) -> String {
+    let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+    let h24 = c.hour ?? 0, h = h24 % 12 == 0 ? 12 : h24 % 12
+    return String(format: "%d:%02d %@", h, c.minute ?? 0, h24 < 12 ? "ص" : "م")
+}
+func dayStart(_ off: Int) -> Date { Calendar.current.date(byAdding: .day, value: off, to: Calendar.current.startOfDay(for: Date()))! }
+private func ymd(_ d: Date) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd"; return f.string(from: d) }
+func fmt(_ d: Date, _ p: String) -> String { let f = DateFormatter(); f.locale = AR; f.dateFormat = p; return f.string(from: d) }
+func dayLabel(_ off: Int) -> String {
+    switch off { case 0: return "اليوم"; case -1: return "أمس"; case 1: return "باچر"; default: return fmt(dayStart(off), "EEE d") }
+}
+func dayLong(_ d: Date) -> String { fmt(d, "EEEE d MMMM") }
+
+/* مباريات يوم: أيّام ESPN بتوقيت أمريكا، فنجيب يومنا واليوم اللي قبله ونفلتر حسب يومنا المحلّي */
+@MainActor
+func fetchDay(_ off: Int) async throws -> [Match] {
+    let d = dayStart(off), dEnd = d.addingTimeInterval(86400)
+    let days = [ymd(dayStart(off - 1)), ymd(d)]
+    let ttl: TimeInterval = off == 0 ? 15 : 120
+    let api = Net.API
+    let res: [(String, [J]?, String)] = await withTaskGroup(of: (String, [J]?, String).self) { g in
+        for (slug, _) in LEAGUES { for day in days {
+            g.addTask {
+                guard let j = try? await Net.json("\(api)/site/v2/sports/soccer/\(slug)/scoreboard?dates=\(day)", ttl: ttl) else { return (slug, nil, "") }
+                return (slug, j.a("events"), j.a("leagues").first?.a("logos").first?.s("href") ?? "")
+            }
+        } }
+        var out: [(String, [J]?, String)] = []
+        for await r in g { out.append(r) }
+        return out
+    }
+    if res.allSatisfy({ $0.1 == nil }) { throw URLError(.notConnectedToInternet) }
+    var seen = Set<String>(), all: [Match] = []
+    for (slug, evs, logo) in res {
+        if !logo.isEmpty { LLOGO[slug] = img(logo) }
+        for e in evs ?? [] {
+            let m = parseEvent(e, slug)
+            let inDay = m.date >= d && m.date < dEnd
+            let carry = off == 0 && m.date < d && (m.state == "in" || Date().timeIntervalSince(m.date) < 4 * 3600)
+            if (inDay || carry) && seen.insert(m.id).inserted { all.append(m) }
+        }
+    }
+    return all.sorted { $0.date < $1.date }
+}
+
+/* ——— تفاصيل المباراة ——— */
+struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: String }
+struct Stat: Hashable { var label, h, a: String; var hv, av: Double }
+struct Player: Hashable { var num, name, pos: String; var starter: Bool; var place: Int }
+struct Lineup { var formation: String; var players: [Player] }
+struct Detail { var m: Match; var events: [Ev]; var stats: [Stat]; var home, away: Lineup? }
+
+private let STATS: [(String, String)] = [
+    ("possessionPct", "الاستحواذ"), ("totalShots", "التسديدات"), ("shotsOnTarget", "على المرمى"), ("wonCorners", "الركنيات"),
+    ("foulsCommitted", "الأخطاء"), ("offsides", "التسلّل"), ("yellowCards", "إنذارات"), ("redCards", "طرد"), ("saves", "تصدّيات"),
+    ("totalPasses", "التمريرات"), ("accuratePasses", "تمريرات صحيحة"),
+]
+
+func fetchDetail(_ slug: String, _ id: String) async throws -> Detail {
+    let d = try await Net.json("\(Net.API)/site/v2/sports/soccer/\(slug)/summary?event=\(id)", ttl: 15)
+    let comp = d.o("header")?.a("competitions").first ?? [:]
+    let m = parseEvent(["id": id, "date": comp.s("date"), "competitions": [comp]], slug)
+    let hid = m.h.id
+    var evs: [Ev] = []
+    for e in d.a("keyEvents") {
+        let ty = e.o("type")?.s("type") ?? ""
+        let kind: String
+        if e.b("scoringPlay") || ty.contains("goal") { kind = "goal" }
+        else if ty == "yellow-card" { kind = "yellow" } else if ty == "red-card" { kind = "red" } else if ty == "substitution" { kind = "sub" } else { continue }
+        let names = e.a("participants").map { $0.o("athlete")?.s("displayName") ?? "" }
+        var extra = ""
+        if kind == "goal" { extra = ty.contains("own") ? "هدف عكسي" : ty.contains("penalty") ? "ركلة جزاء" : names.count > 1 ? "صناعة \(names[1])" : "" }
+        if kind == "sub", names.count > 1 { extra = "طلع \(names[1])" }
+        evs.append(Ev(min: e.o("clock")?.s("displayValue") ?? "", kind: kind, home: e.o("team")?.s("id") == hid, who: names.first ?? e.s("shortText"), extra: extra))
+    }
+    let bt = d.o("boxscore")?.a("teams") ?? []
+    func teamStats(_ tid: String) -> [String: String] {
+        guard let t = bt.first(where: { $0.o("team")?.s("id") == tid }) else { return [:] }
+        var r: [String: String] = [:]; for s in t.a("statistics") { r[s.s("name")] = s.s("displayValue") }; return r
+    }
+    let hs = teamStats(hid), asx = teamStats(m.a.id)
+    let stats: [Stat] = STATS.compactMap { k, n in
+        guard let h = hs[k], let a = asx[k] else { return nil }
+        let hv = Double(h.replacingOccurrences(of: "%", with: "")) ?? 0, av = Double(a.replacingOccurrences(of: "%", with: "")) ?? 0
+        return k == "possessionPct" ? Stat(label: n, h: "\(Int(hv.rounded()))%", a: "\(Int(av.rounded()))%", hv: hv, av: av) : Stat(label: n, h: h, a: a, hv: hv, av: av)
+    }
+    func lineup(_ tid: String) -> Lineup? {
+        guard let r = d.a("rosters").first(where: { $0.o("team")?.s("id") == tid }) else { return nil }
+        let pl = r.a("roster").map { p in
+            Player(num: p.s("jersey"), name: p.o("athlete")?.s("displayName") ?? "", pos: p.o("position")?.s("abbreviation") ?? "",
+                   starter: p.b("starter"), place: (p["formationPlace"] as? NSNumber)?.intValue ?? Int(p.s("formationPlace")) ?? 99)
+        }
+        if pl.isEmpty { return nil }
+        return Lineup(formation: r.s("formation"), players: pl.sorted { a, b in
+            if a.starter != b.starter { return a.starter }
+            return (a.starter ? a.place : 99) < (b.starter ? b.place : 99)
+        })
+    }
+    return Detail(m: m, events: evs, stats: stats, home: lineup(hid), away: lineup(m.a.id))
+}
+
+/* ——— الترتيب ——— */
+struct Row: Identifiable, Hashable { var id, name, logo, rank, gp, w, d, l, gd, pts, zone: String }
+struct TGroup: Identifiable { var name: String; var rows: [Row]; var id: String { name + (rows.first?.id ?? "") } }
+
+func fetchTable(_ slug: String) async throws -> [TGroup] {
+    let d = try await Net.json("\(Net.API)/v2/sports/soccer/\(slug)/standings", ttl: 300)
+    let ch = d.a("children")
+    let groups = ch.isEmpty ? [d] : ch
+    return groups.map { g in
+        let rows: [Row] = (g.o("standings")?.a("entries") ?? []).map { e in
+            var S: [String: String] = [:]
+            for s in e.a("stats") { let k = s.s("name").isEmpty ? s.s("type") : s.s("name"); S[k] = s.s("displayValue").isEmpty ? s.s("value") : s.s("displayValue") }
+            let t = e.o("team")
+            return Row(id: t?.s("id") ?? "", name: Teams.ar(t), logo: img(t?.a("logos").first?.s("href")), rank: S["rank"] ?? "", gp: S["gamesPlayed"] ?? "",
+                       w: S["wins"] ?? "", d: S["ties"] ?? "", l: S["losses"] ?? "", gd: S["pointDifferential"] ?? "", pts: S["points"] ?? "", zone: e.o("note")?.s("color") ?? "")
+        }.sorted { (Int($0.rank) ?? 99) < (Int($1.rank) ?? 99) }
+        return TGroup(name: g.s("name"), rows: rows)
+    }
+}
+
+/* ——— الأخبار (RSS عربيّ عبر الموقع) + قارئ الخبر ——— */
+struct News: Identifiable, Hashable { var t, u, d, im: String; var at: Date; var src: String; var id: String { u } }
+let NSRC: [(String, String)] = [("sky", "سكاي نيوز عربية"), ("cnn", "CNN بالعربيّة"), ("rt", "RT عربي")]
+func srcName(_ k: String) -> String { NSRC.first { $0.0 == k }?.1 ?? "" }
+
+private final class RSS: NSObject, XMLParserDelegate {
+    var out: [News] = []; let src: String
+    private var inItem = false, tag = "", cur: [String: String] = [:]
+    private static let RFC: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"; return f }()
+    init(_ src: String) { self.src = src }
+    func parser(_ p: XMLParser, didStartElement n: String, namespaceURI: String?, qualifiedName q: String?, attributes a: [String: String] = [:]) {
+        tag = n
+        if n == "item" { inItem = true; cur = [:] }
+        else if inItem, ["enclosure", "media:content", "media:thumbnail"].contains(n), let u = a["url"], (cur["im"] ?? "").isEmpty { cur["im"] = u }
+    }
+    func parser(_ p: XMLParser, foundCharacters s: String) { if inItem, ["title", "link", "description", "pubDate"].contains(tag) { cur[tag, default: ""] += s } }
+    func parser(_ p: XMLParser, foundCDATA b: Data) { if inItem, let s = String(data: b, encoding: .utf8), ["title", "link", "description", "pubDate"].contains(tag) { cur[tag, default: ""] += s } }
+    func parser(_ p: XMLParser, didEndElement n: String, namespaceURI: String?, qualifiedName q: String?) {
+        if n == "item" {
+            inItem = false
+            let desc = cur["description"] ?? ""
+            var im = cur["im"] ?? ""
+            if im.isEmpty, let r = desc.range(of: #"<img[^>]+src="([^"]+)""#, options: .regularExpression) {
+                im = String(desc[r]).replacingOccurrences(of: #"^.*src=""#, with: "", options: .regularExpression).replacingOccurrences(of: "\"", with: "")
+            }
+            let t = (cur["title"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines), u = (cur["link"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let plain = desc.replacingOccurrences(of: "<[^>]*>", with: " ", options: .regularExpression).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            let at = RSS.RFC.date(from: (cur["pubDate"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? .distantPast
+            if !t.isEmpty, u.hasPrefix("https://") { out.append(News(t: t, u: u, d: plain, im: im.hasPrefix("https://") ? im : "", at: at, src: src)) }
+        }
+        tag = ""
+    }
+}
+
+func fetchNews() async -> [News] {
+    await withTaskGroup(of: [News].self) { g in
+        for (k, _) in NSRC {
+            g.addTask {
+                guard let d = try? await Net.data("\(Net.SITE)/90min/rss/\(k)", ttl: 300) else { return [] }
+                let r = RSS(k); let p = XMLParser(data: d); p.delegate = r; p.parse(); return r.out
+            }
+        }
+        var all: [News] = []; for await x in g { all += x }
+        return all.sorted { $0.at > $1.at }
+    }
+}
+
+struct Article { var t, im, by: String; var blocks: [(String, String)] }
+func fetchArticle(_ u: String) async throws -> Article {
+    let q = u.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? u
+    let j = try await Net.json("\(Net.SITE)/90min/read/?u=\(q)", ttl: 3600)
+    guard let a = j.o("a") else { throw URLError(.cannotParseResponse) }
+    var bl: [(String, String)] = []
+    if !a.s("sum").isEmpty { bl.append(("lead", a.s("sum"))) }
+    for x in a.a("blocks") {
+        if x["p"] != nil { bl.append(("p", x.s("p"))) } else if x["h"] != nil { bl.append(("h", x.s("h"))) } else if x["im"] != nil { bl.append(("im", x.s("im"))) }
+    }
+    return Article(t: a.s("t"), im: a.s("im"), by: a.s("by"), blocks: bl)
+}
+
+func ago(_ t: Date) -> String {
+    if t == .distantPast { return "" }
+    let m = Int(Date().timeIntervalSince(t) / 60)
+    switch m {
+    case ..<1: return "هسّه"
+    case ..<60: return "قبل \(m) دقيقة"
+    case ..<120: return "قبل ساعة"
+    case ..<1440: return "قبل \(m / 60) ساعات"
+    case ..<2880: return "أمس"
+    default: return "قبل \(m / 1440) أيّام"
+    }
+}
