@@ -36,9 +36,10 @@ jobs:
           APP=$(find sd/Build/Products -name "N90.app" | head -1)
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
-          xcrun simctl launch "$UDID" watch.dawwirli.n90; sleep 25; xcrun simctl terminate "$UDID" watch.dawwirli.n90 || true
-          for t in m t n live m; do
-            xcrun simctl launch "$UDID" watch.dawwirli.n90 -tab $t; sleep 30
+          xcrun simctl launch "$UDID" watch.dawwirli.n90; sleep 1; xcrun simctl io "$UDID" screenshot shots/0splash.png; sleep 12
+          xcrun simctl io "$UDID" screenshot shots/1intro.png; xcrun simctl terminate "$UDID" watch.dawwirli.n90 || true
+          for t in m me n live m; do
+            xcrun simctl launch "$UDID" watch.dawwirli.n90 -welcomed YES -tab $t; sleep 30
             xcrun simctl io "$UDID" screenshot shots/$t-$RANDOM.png; xcrun simctl terminate "$UDID" watch.dawwirli.n90 || true
           done
           ls -la shots

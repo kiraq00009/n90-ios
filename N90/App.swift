@@ -5,6 +5,8 @@ import UserNotifications
 enum Route: Hashable {
     case match(String, String, Match?)
     case article(News)
+    case alerts, shop
+    case site(String)
 }
 
 /* إشعار التذكير لمّا ينداس يفتح المباراة */
@@ -12,13 +14,17 @@ final class Nav: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = Nav()
     @Published var tab = UserDefaults.standard.string(forKey: "tab") ?? "m"   // -tab n لصور الاختبار
     @Published var path = NavigationPath()
-    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([.banner, .sound]) }
+    @Published var wantLogin = false
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([.banner, .sound, .list]) }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         let i = r.notification.request.content.userInfo
         if let id = i["match"] as? String, let slug = i["slug"] as? String {
-            DispatchQueue.main.async {
-                self.tab = "m"; var p = NavigationPath(); p.append(Route.match(slug, id, nil)); self.path = p
-                Store.shared.reminds.remove(id); UserDefaults.standard.set(Array(Store.shared.reminds), forKey: "rem")
+            if r.actionIdentifier == "mute" {
+                Task { @MainActor in Alerts.shared.mute(id) }
+            } else {
+                DispatchQueue.main.async {
+                    self.tab = "m"; var p = NavigationPath(); p.append(Route.match(slug, id, nil)); self.path = p
+                }
             }
         }
         done()
@@ -29,22 +35,37 @@ final class Nav: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
 struct N90App: App {
     @StateObject private var store = Store.shared
     @StateObject private var nav = Nav.shared
+    @StateObject private var acc = Acc.shared
+    @StateObject private var al = Alerts.shared
+    @Environment(\.scenePhase) private var phase
     @State private var ready = false
+    @State private var splash = true
     init() {
         UNUserNotificationCenter.current().delegate = Nav.shared
+        Alerts.categories()
+        Alerts.register()
         let tb = UITabBarAppearance(); tb.configureWithOpaqueBackground(); tb.backgroundColor = UIColor(C.turf)
         tb.shadowColor = UIColor(C.line)
         UITabBar.appearance().standardAppearance = tb; UITabBar.appearance().scrollEdgeAppearance = tb
         let nb = UINavigationBarAppearance(); nb.configureWithOpaqueBackground(); nb.backgroundColor = UIColor(C.turf); nb.shadowColor = .clear
+        nb.titleTextAttributes = [.foregroundColor: UIColor(C.chalk)]
         UINavigationBar.appearance().standardAppearance = nb; UINavigationBar.appearance().scrollEdgeAppearance = nb
         UINavigationBar.appearance().tintColor = UIColor(C.chalk)
     }
     var body: some Scene {
         WindowGroup {
-            Group {
-                if ready { Root() } else { C.turf.ignoresSafeArea() }
+            ZStack {
+                if ready && !splash {
+                    if acc.welcomed { Root().transition(.opacity) }
+                    else {
+                        IntroView { login in
+                            withAnimation { acc.welcomed = true }
+                            if login { nav.tab = "me"; nav.wantLogin = true }
+                        }.transition(.opacity)
+                    }
+                } else { SplashView { withAnimation(.easeOut(duration: 0.35)) { splash = false } } }
             }
-            .environmentObject(store).environmentObject(nav)
+            .environmentObject(store).environmentObject(nav).environmentObject(acc).environmentObject(al)
             .environment(\.layoutDirection, .rightToLeft)
             .environment(\.locale, AR)
             .preferredColorScheme(.dark)
@@ -53,12 +74,28 @@ struct N90App: App {
                 Task { await Teams.load(); ready = true }
                 try? await Task.sleep(nanoseconds: 4_000_000_000); ready = true
             }
+            .task(id: phase) {
+                if phase == .background { Alerts.scheduleBG() }
+                guard phase == .active else { return }
+                await al.checkAuth()
+                if acc.logged { _ = try? await acc.refresh() }
+                await al.replan()
+                // والتطبيق مفتوح: نتابع مبارياتك لحظة بلحظة
+                var n = 0
+                while !Task.isCancelled {
+                    let live = await al.tick()
+                    n += 1
+                    if n % 40 == 0 { await al.replan() }
+                    try? await Task.sleep(nanoseconds: (live ? 25 : 60) * 1_000_000_000)
+                }
+            }
         }
     }
 }
 
 struct Root: View {
     @EnvironmentObject var nav: Nav
+    @EnvironmentObject var acc: Acc
     @State private var mePath = "#/me"
     var body: some View {
         TabView(selection: $nav.tab) {
@@ -71,10 +108,11 @@ struct Root: View {
             NavigationStack {
                 NewsView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
             }.tabItem { Label("الأخبار", systemImage: "newspaper") }.tag("n")
-            SiteView(start: "#/live").background(C.turf)
+            SiteView(start: "#/live").id("live" + acc.token).background(C.turf)
                 .tabItem { Label("البثّ", systemImage: "play.fill") }.tag("live")
-            SiteView(start: "#/me").background(C.turf)
-                .tabItem { Label("حسابي", systemImage: "person.crop.circle") }.tag("me")
+            NavigationStack {
+                AccountView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
+            }.tabItem { Label("حسابي", systemImage: "person.crop.circle") }.tag("me")
         }
         .tint(C.brand)
     }
@@ -82,6 +120,9 @@ struct Root: View {
         switch r {
         case let .match(slug, id, m): DetailView(slug: slug, id: id, preview: m) { nav.path = NavigationPath(); nav.tab = "live" }
         case let .article(n): ArticleView(n: n)
+        case .alerts: AlertsView()
+        case .shop: ShopView()
+        case let .site(p): SiteView(start: p).id(p + acc.token).background(C.turf).navigationBarTitleDisplayMode(.inline)
         }
     }
 }
@@ -98,14 +139,19 @@ struct SiteView: UIViewRepresentable {
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
         if #available(iOS 16.4, *) { c.preferences.isElementFullscreenEnabled = true }
+        let tok = Acc.shared.token, clear = tok.isEmpty && Acc.shared.clearWeb
+        if clear { Acc.shared.clearWeb = false }
+        let tj = (try? JSONSerialization.data(withJSONObject: [tok])).flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
         let js = """
-        try{localStorage.setItem('kora_welcomed','1')}catch(e){}
+        try{localStorage.setItem('kora_welcomed','1');var t=\(tj)[0],o=localStorage.getItem('dw_me_v1')||'';
+        if(t&&o!==t){localStorage.setItem('dw_me_v1',t);document.cookie='dw_ut='+encodeURIComponent(t)+';max-age=31536000;path=/;samesite=lax;secure'}
+        else if(\(clear ? "true" : "false")&&o){localStorage.removeItem('dw_me_v1');document.cookie='dw_ut=;max-age=0;path=/;samesite=lax;secure'}}catch(e){}
         document.addEventListener('DOMContentLoaded',function(){var s=document.createElement('style');s.textContent='.bnav,.wl{display:none!important}body{padding-bottom:0!important}';document.head.appendChild(s)});
         """
         c.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let w = WKWebView(frame: .zero, configuration: c)
         w.customUserAgent = nil
-        w.evaluateJavaScript("navigator.userAgent") { r, _ in if let ua = r as? String { w.customUserAgent = ua + " N90App/2.0" } ; w.load(URLRequest(url: URL(string: Net.SITE + "/90min/" + start)!)) }
+        w.evaluateJavaScript("navigator.userAgent") { r, _ in if let ua = r as? String { w.customUserAgent = ua + " N90App/" + APPV } ; w.load(URLRequest(url: URL(string: Net.SITE + "/90min/" + start)!)) }
         w.isOpaque = false; w.backgroundColor = UIColor(C.turf); w.scrollView.backgroundColor = UIColor(C.turf)
         w.allowsBackForwardNavigationGestures = true
         w.navigationDelegate = context.coordinator
@@ -118,6 +164,15 @@ struct SiteView: UIViewRepresentable {
     func updateUIView(_ w: WKWebView, context: Context) {}
 
     final class Co: NSObject, WKNavigationDelegate, WKUIDelegate {
+        /* إذا دخل من صفحة الموقع نفسها، التطبيق ياخذ نفس الحساب */
+        func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+            w.evaluateJavaScript("localStorage.getItem('dw_me_v1')||''") { r, _ in
+                guard let t = r as? String, !t.isEmpty else { return }
+                Task { @MainActor in
+                    if !Acc.shared.logged && !Acc.shared.clearWeb { Acc.shared.adopt(t); _ = try? await Acc.shared.refresh() }
+                }
+            }
+        }
         func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let u = a.request.url, let h = u.host else { decisionHandler(.allow); return }
             if u.scheme == "https", h == "dawwirli.watch" || h.hasSuffix(".dawwirli.watch") { decisionHandler(.allow); return }

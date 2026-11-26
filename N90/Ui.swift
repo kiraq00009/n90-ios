@@ -8,7 +8,7 @@ extension Color {
 enum C {
     static let turf = Color(hex: 0x0A0B0E), turf2 = Color(hex: 0x14161B), turf3 = Color(hex: 0x1D2027), line = Color(hex: 0x262A32)
     static let chalk = Color(hex: 0xF2F3F5), mute = Color(hex: 0xA3A9B4), dim = Color(hex: 0x7C828E)
-    static let brand = Color(hex: 0xE4002B), live = Color(hex: 0xFF3352), gold = Color(hex: 0xF5C542)
+    static let brand = Color(hex: 0xE4002B), live = Color(hex: 0xFF3352), gold = Color(hex: 0xF5C542), win = Color(hex: 0x22C55E)
 }
 
 func rx(_ size: CGFloat, _ w: Font.Weight = .regular) -> Font { Font.custom("Readex Pro", size: size).weight(w) }
@@ -99,26 +99,28 @@ final class Store: ObservableObject {
     static let shared = Store()
     @Published var favs: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "favs") ?? [])
     @Published var reminds: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "rem") ?? [])
-    func toggleFav(_ id: String) {
-        if favs.contains(id) { favs.remove(id) } else { favs.insert(id) }
+    /* أسماء وشعارات الفرق اللي تتابعها (لشاشة التنبيهات) */
+    var favNames: [String: String] { (UserDefaults.standard.dictionary(forKey: "favn") as? [String: String]) ?? [:] }
+    func toggleFav(_ id: String, name: String = "") {
+        if favs.contains(id) { favs.remove(id) } else {
+            favs.insert(id)
+            if !name.isEmpty { var n = favNames; n[id] = name; UserDefaults.standard.set(n, forKey: "favn") }
+        }
         UserDefaults.standard.set(Array(favs), forKey: "favs")
+        Task { @MainActor in
+            if !Alerts.shared.allowed { await Alerts.shared.ask() }
+            await Alerts.shared.replan()
+        }
     }
-    /* تذكير قبل المباراة بربع ساعة: إشعار محلّي بالجهاز، بلا سيرفر */
+    /* تابع مباراة: تذكير قبل ربع ساعة + كلّ أحداثها */
     @discardableResult func toggleRemind(_ m: Match) -> Bool {
-        let c = UNUserNotificationCenter.current()
-        if reminds.contains(m.id) {
-            reminds.remove(m.id); c.removePendingNotificationRequests(withIdentifiers: [m.id])
-            UserDefaults.standard.set(Array(reminds), forKey: "rem"); return false
+        let on: Bool
+        if reminds.contains(m.id) { reminds.remove(m.id); on = false } else { reminds.insert(m.id); on = true }
+        UserDefaults.standard.set(Array(reminds), forKey: "rem")
+        Task { @MainActor in
+            if on { Alerts.shared.mute(m.id, false) } else { await Alerts.shared.replan() }
+            if on && !Alerts.shared.allowed { await Alerts.shared.ask() }
         }
-        reminds.insert(m.id); UserDefaults.standard.set(Array(reminds), forKey: "rem")
-        c.requestAuthorization(options: [.alert, .sound, .badge]) { ok, _ in
-            guard ok else { return }
-            let n = UNMutableNotificationContent()
-            n.title = "\(m.h.name) × \(m.a.name)"; n.body = "المباراة تبدأ بعد ربع ساعة"; n.sound = .default
-            n.userInfo = ["match": m.id, "slug": m.slug]
-            let at = max(m.date.addingTimeInterval(-900).timeIntervalSinceNow, 5)
-            c.add(UNNotificationRequest(identifier: m.id, content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: at, repeats: false)))
-        }
-        return true
+        return on
     }
 }

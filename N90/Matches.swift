@@ -28,6 +28,7 @@ struct MatchesView: View {
             LazyVStack(spacing: 0) {
                 HStack {
                     Brand(); Spacer()
+                    NavigationLink(value: Route.alerts) { Image(systemName: "bell.badge").foregroundStyle(C.chalk).padding(8) }
                     Button { tick += 1 } label: { Image(systemName: "arrow.clockwise").foregroundStyle(C.mute).padding(8) }
                 }.padding(.horizontal, 16).padding(.vertical, 10)
 
@@ -76,7 +77,7 @@ struct MatchesView: View {
                                     NavigationLink(value: Route.match(m.slug, m.id, m)) {
                                         MatchRow(m: m, bell: store.reminds.contains(m.id)) {
                                             let on = store.toggleRemind(m)
-                                            show(on ? "راح ننبّهك قبل البداية بربع ساعة" : "ألغينا التنبيه")
+                                            show(on ? "تابعناها: راح يوصلك تنبيه قبل البداية وبكلّ هدف" : "ألغينا متابعة المباراة")
                                         }
                                     }.buttonStyle(.plain)
                                 }
@@ -128,7 +129,7 @@ struct MatchRow: View {
                 }
             }.frame(width: 92)
             TeamCell(s: m.a, lost: cls == "ft" && m.h.win)
-            if m.state == "pre" {
+            if m.state != "post" {
                 Button(action: onBell) {
                     Image(systemName: bell ? "bell.fill" : "bell").foregroundStyle(bell ? C.gold : C.dim).frame(width: 34, height: 34)
                 }.buttonStyle(.plain)

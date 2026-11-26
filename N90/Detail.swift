@@ -47,7 +47,7 @@ struct DetailView: View {
         CardBox {
             VStack(spacing: 0) {
                 HStack(alignment: .center, spacing: 0) {
-                    BigTeam(s: m.h, fav: store.favs.contains(m.h.id)) { store.toggleFav(m.h.id) }
+                    BigTeam(s: m.h, fav: store.favs.contains(m.h.id)) { store.toggleFav(m.h.id, name: m.h.name) }
                     VStack(spacing: 4) {
                         if cls == "pre" || cls == "off" { Text(txt).font(rx(20, .heavy)).foregroundStyle(cls == "off" ? C.dim : C.chalk) }
                         else { Score(h: m.h.score, a: m.a.score, size: 40) }
@@ -56,7 +56,7 @@ struct DetailView: View {
                             Text(cls == "pre" ? dayLong(m.date) : txt).font(rx(12, .semibold)).foregroundStyle(cls == "live" ? C.live : C.mute).multilineTextAlignment(.center)
                         }
                     }.frame(width: 110)
-                    BigTeam(s: m.a, fav: store.favs.contains(m.a.id)) { store.toggleFav(m.a.id) }
+                    BigTeam(s: m.a, fav: store.favs.contains(m.a.id)) { store.toggleFav(m.a.id, name: m.a.name) }
                 }
                 if !m.venue.isEmpty { Text(m.venue).font(rx(12)).foregroundStyle(C.dim).padding(.top, 12) }
                 if m.state == "in" {
