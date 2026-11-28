@@ -15,7 +15,7 @@ enum Net {
     private static let session: URLSession = {
         let c = URLSessionConfiguration.default
         c.timeoutIntervalForRequest = 15
-        c.httpAdditionalHeaders = ["User-Agent": "N90-iOS/2.0", "Accept-Language": "ar"]
+        c.httpAdditionalHeaders = ["User-Agent": "N90-iOS/" + APPV, "Accept-Language": "ar"]
         return URLSession(configuration: c)
     }()
 
@@ -40,8 +40,8 @@ enum Net {
             do { d = try await fetch(u) } catch {
                 if u.hasPrefix(API) { d = try await fetch(ESPN + u.dropFirst(API.count)) } else { throw error }
             }
-            lock.lock(); mem[u] = (Date(), d); lock.unlock()
-            try? d.write(to: file(u))
+            lock.lock(); let same = mem[u]?.1 == d; mem[u] = (Date(), d); lock.unlock()
+            if !same { try? d.write(to: file(u)) }
             return d
         } catch {
             if let old = try? Data(contentsOf: file(u)) { return old }
@@ -170,7 +170,7 @@ func dayLabel(_ off: Int) -> String {
 func dayLong(_ d: Date) -> String { fmt(d, "EEEE d MMMM") }
 
 /* مباريات يوم: أيّام ESPN بتوقيت أمريكا، فنجيب يومنا واليوم اللي قبله ونفلتر حسب يومنا المحلّي */
-@MainActor
+/* 2.3.0: كانت كلّها على الخيط الرئيسيّ (@MainActor) فتحليل ~38 ردّ كان يعلّگ التمرير وقت التحديث؛ هسّه بالخلفيّة */
 func fetchDay(_ off: Int) async throws -> [Match] {
     let d = dayStart(off), dEnd = d.addingTimeInterval(86400)
     let days = [ymd(dayStart(off - 1)), ymd(d)]
@@ -188,9 +188,10 @@ func fetchDay(_ off: Int) async throws -> [Match] {
         return out
     }
     if res.allSatisfy({ $0.1 == nil }) { throw URLError(.notConnectedToInternet) }
+    let logos = res.filter { !$0.2.isEmpty }.map { ($0.0, img($0.2)) }
+    await MainActor.run { for (k, v) in logos { LLOGO[k] = v } }
     var seen = Set<String>(), all: [Match] = []
-    for (slug, evs, logo) in res {
-        if !logo.isEmpty { LLOGO[slug] = img(logo) }
+    for (slug, evs, _) in res {
         for e in evs ?? [] {
             let m = parseEvent(e, slug)
             let inDay = m.date >= d && m.date < dEnd

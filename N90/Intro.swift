@@ -114,7 +114,7 @@ private struct LiveMock: View {
             HStack(spacing: 6) { LiveDot(); Text("مباشر  \(min)'").font(rx(13, .bold)).foregroundStyle(C.live) }
             HStack {
                 VStack(spacing: 6) { Circle().fill(Color(hex: 0xE4002B)).frame(width: 46, height: 46); Text("الأحمر").font(rx(13, .bold)) }.frame(maxWidth: .infinity)
-                Text("2 - 1").font(anton(46)).environment(\.layoutDirection, .leftToRight)
+                Text("1 - 2").font(anton(46)).environment(\.layoutDirection, .leftToRight)
                 VStack(spacing: 6) { Circle().fill(Color(hex: 0x2F6BFF)).frame(width: 46, height: 46); Text("الأزرق").font(rx(13, .bold)) }.frame(maxWidth: .infinity)
             }.foregroundStyle(C.chalk)
             HStack(spacing: 6) {

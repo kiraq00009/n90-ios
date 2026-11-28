@@ -12,7 +12,10 @@ enum Route: Hashable {
 /* إشعار التذكير لمّا ينداس يفتح المباراة */
 final class Nav: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = Nav()
-    @Published var tab = UserDefaults.standard.string(forKey: "tab") ?? "m"   // -tab n لصور الاختبار
+    @Published var tab = UserDefaults.standard.string(forKey: "tab") ?? "m" {   // -tab n لصور الاختبار
+        // 2.3.0: البثّ يوقف لمّا تطلع من تبويبه (قبل كان يضلّ يفكّ الفيديو بالخلفيّة ويثقّل ويسخّن)
+        didSet { if oldValue != tab { if oldValue == "live" { LiveWeb.pause() }; if tab == "live" { LiveWeb.resume() } } }
+    }
     @Published var path = NavigationPath()
     @Published var wantLogin = false
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([.banner, .sound, .list]) }
@@ -127,6 +130,17 @@ struct Root: View {
     }
 }
 
+/* صفحة البثّ: نوقف الفيديو لمّا تطلع من التبويب، ولمّا ترجع يكمّل (وإذا تأخّر كلش يقفز للّحظة الحيّة) */
+enum LiveWeb {
+    static weak var w: WKWebView?
+    static func pause() {
+        w?.evaluateJavaScript("document.querySelectorAll('video').forEach(function(v){if(!v.paused){v.__n90p=1;v.pause()}})", completionHandler: nil)
+    }
+    static func resume() {
+        w?.evaluateJavaScript("document.querySelectorAll('video').forEach(function(v){if(v.__n90p){v.__n90p=0;try{var q=v.seekable;if(q.length){var e=q.end(q.length-1);if(e-v.currentTime>40)v.currentTime=Math.max(q.start(0),e-24)}}catch(x){}v.play().catch(function(){})}})", completionHandler: nil)
+    }
+}
+
 /* صفحات الحساب (البثّ، المتجر، ملفّي…) من الموقع نفسه حتى يبقى تسجيل الدخول ونظام البثّ نفس الموقع بالضبط */
 private let POOL = WKProcessPool()
 struct SiteView: UIViewRepresentable {
@@ -150,6 +164,7 @@ struct SiteView: UIViewRepresentable {
         """
         c.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let w = WKWebView(frame: .zero, configuration: c)
+        if start == "#/live" { LiveWeb.w = w }
         w.customUserAgent = nil
         w.evaluateJavaScript("navigator.userAgent") { r, _ in if let ua = r as? String { w.customUserAgent = ua + " N90App/" + APPV } ; w.load(URLRequest(url: URL(string: Net.SITE + "/90min/" + start)!)) }
         w.isOpaque = false; w.backgroundColor = UIColor(C.turf); w.scrollView.backgroundColor = UIColor(C.turf)
