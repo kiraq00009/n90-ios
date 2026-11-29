@@ -44,8 +44,8 @@ struct MatchesView: View {
         let all = list ?? []
         let live = all.filter { $0.state == "in" }
         let mineN = all.filter(isMine).count
-        var shown = filter == "live" ? live : filter == "mine" ? all.filter(isMine) : all
-        if lf != "all" { shown = shown.filter { $0.slug == lf } }
+        let base = filter == "live" ? live : filter == "mine" ? all.filter(isMine) : all
+        let shown = lf == "all" ? base : base.filter { $0.slug == lf }
         let groups = Dictionary(grouping: shown, by: { $0.slug }).sorted { (LPRIO[$0.key] ?? 99) < (LPRIO[$1.key] ?? 99) }
         let lgCount: [(String, Int)] = Dictionary(grouping: all, by: { $0.slug }).map { ($0.key, $0.value.count) }.sorted { (LPRIO[$0.0] ?? 99) < (LPRIO[$1.0] ?? 99) }
         let feat = pickFeatured(all, favs: store.favs)

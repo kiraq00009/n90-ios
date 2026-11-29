@@ -147,7 +147,7 @@ struct PitchCard: View {
                                     Text(p.num).font(anton(14)).foregroundStyle(p.subIn ? C.chalk : C.dim).frame(width: 28, alignment: .leading)
                                     Text(p.name).font(rx(13, p.subIn ? .semibold : .regular)).foregroundStyle(p.subIn ? C.chalk : C.dim).lineLimit(1)
                                     Spacer()
-                                    ForEach(Array((bad[p.id] ?? []).filter { $0.0 != "in" && $0.0 != "out" }.enumerated()), id: \.offset) { _, b in badge(b.0, b.1) }
+                                    ForEach(Array((bad[p.id] ?? []).filter { $0.0 != "in" && $0.0 != "out" }.enumerated()), id: \.offset) { _, b in pitchBadge(b.0, b.1) }
                                     if let inn { Text("↑ \(inn.1)").font(rx(12, .bold)).foregroundStyle(C.win) }
                                 }.padding(.horizontal, 14).padding(.vertical, 5)
                             }
@@ -161,7 +161,7 @@ struct PitchCard: View {
     private func key<V: View>(_ l: String, @ViewBuilder _ i: () -> V) -> some View { HStack(spacing: 4) { i(); Text(l).font(rx(11, .medium)).foregroundStyle(C.dim) } }
 }
 
-@ViewBuilder func badge(_ k: String, _ min: String) -> some View {
+@ViewBuilder func pitchBadge(_ k: String, _ min: String) -> some View {
     switch k {
     case "g": Ball()
     case "yellow": CardDot(c: C.gold)
@@ -181,7 +181,7 @@ private struct PitchPlayer: View {
                 .overlay(Circle().stroke(.white.opacity(0.55), lineWidth: 1.5))
                 .overlay(Text(p.num).font(anton(14)).foregroundStyle(ink))
                 .overlay(alignment: .topTrailing) {
-                    HStack(spacing: 1) { ForEach(Array(b.filter { $0.0 != "in" }.prefix(3).enumerated()), id: \.offset) { _, x in badge(x.0, x.1) } }.offset(x: 10, y: -4)
+                    HStack(spacing: 1) { ForEach(Array(b.filter { $0.0 != "in" }.prefix(3).enumerated()), id: \.offset) { _, x in pitchBadge(x.0, x.1) } }.offset(x: 10, y: -4)
                 }
             Text(p.short.isEmpty ? p.name : p.short).font(rx(10, .semibold)).foregroundStyle(.white).lineLimit(1)
                 .padding(.horizontal, 4).background(RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.35)))
