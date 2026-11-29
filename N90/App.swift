@@ -108,14 +108,14 @@ struct Root: View {
             }.tabItem { Label("المباريات", systemImage: "calendar") }.tag("m")
             NavigationStack { TablesView().toolbar(.hidden, for: .navigationBar) }
                 .tabItem { Label("الترتيب", systemImage: "list.number") }.tag("t")
-            NavigationStack {
-                NewsView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
-            }.tabItem { Label("الأخبار", systemImage: "newspaper") }.tag("n")
             SiteView(start: "#/live").id("live" + acc.token).background(C.turf)
                 .tabItem { Label("البثّ", systemImage: "play.fill") }.tag("live")
             NavigationStack {
+                NewsView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
+            }.tabItem { Label("الأخبار", systemImage: "newspaper") }.tag("n")
+            NavigationStack {
                 AccountView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
-            }.tabItem { Label("حسابي", systemImage: "person.crop.circle") }.tag("me")
+            }.tabItem { Label("ملفّي", systemImage: "person.crop.circle") }.tag("me")
         }
         .tint(C.brand)
     }

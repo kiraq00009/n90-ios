@@ -85,10 +85,8 @@ struct DetailView: View {
         case "ln":
             if dd.home == nil && dd.away == nil { EmptyBox(title: "التشكيلة تنعلن قبل المباراة بساعة تقريبًا") }
             else {
-                VStack(spacing: 12) {
-                    if let l = dd.home { LineupCard(s: m.h, lu: l) }
-                    if let l = dd.away { LineupCard(s: m.a, lu: l) }
-                }.padding(.horizontal, 12)
+                PitchCard(m: dd.m.h.color.isEmpty && preview != nil ? { var x = dd.m; x.h.color = preview!.h.color; x.h.alt = preview!.h.alt; x.a.color = preview!.a.color; x.a.alt = preview!.a.alt; return x }() : dd.m, d: dd)
+                    .padding(.horizontal, 12)
             }
         default:
             MiniTable(slug: slug, only: [m.h.id, m.a.id], mark: [m.h.id, m.a.id])

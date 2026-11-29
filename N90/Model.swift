@@ -84,7 +84,7 @@ let LPRIO: [String: Int] = Dictionary(uniqueKeysWithValues: LEAGUES.enumerated()
 let TABLES = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "ksa.1", "uefa.champions"]
 @MainActor var LLOGO: [String: String] = [:]
 
-struct Side: Hashable { var id, name, en, logo, score: String; var win: Bool }
+struct Side: Hashable { var id, name, en, logo, score: String; var win: Bool; var color = ""; var alt = "" }
 struct Match: Identifiable, Hashable {
     var id, slug: String; var date: Date; var state, sname, clock, detail: String; var h, a: Side; var venue: String
 }
@@ -124,7 +124,7 @@ private func side(_ x: J?) -> Side {
     var score = ""
     if let sc = x?["score"] as? J { score = sc.s("displayValue") } else if let x { score = x.s("score") }
     var logo = t.s("logo"); if logo.isEmpty { logo = t.a("logos").first?.s("href") ?? "" }
-    return Side(id: t.s("id"), name: Teams.ar(t), en: t.s("displayName"), logo: img(logo), score: score, win: x?.b("winner") ?? false)
+    return Side(id: t.s("id"), name: Teams.ar(t), en: t.s("displayName"), logo: img(logo), score: score, win: x?.b("winner") ?? false, color: t.s("color"), alt: t.s("alternateColor"))
 }
 
 func parseEvent(_ e: J, _ slug: String) -> Match {
@@ -203,9 +203,9 @@ func fetchDay(_ off: Int) async throws -> [Match] {
 }
 
 /* ——— تفاصيل المباراة ——— */
-struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: String }
+struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: String; var ids: [String] = []; var og = false }
 struct Stat: Hashable { var label, h, a: String; var hv, av: Double }
-struct Player: Hashable { var num, name, pos: String; var starter: Bool; var place: Int }
+struct Player: Hashable { var num, name, pos: String; var starter: Bool; var place: Int; var id = ""; var short = ""; var subIn = false }
 struct Lineup { var formation: String; var players: [Player] }
 struct Detail { var m: Match; var events: [Ev]; var stats: [Stat]; var home, away: Lineup? }
 
@@ -227,10 +227,11 @@ func fetchDetail(_ slug: String, _ id: String) async throws -> Detail {
         if e.b("scoringPlay") || ty.contains("goal") { kind = "goal" }
         else if ty == "yellow-card" { kind = "yellow" } else if ty == "red-card" { kind = "red" } else if ty == "substitution" { kind = "sub" } else { continue }
         let names = e.a("participants").map { $0.o("athlete")?.s("displayName") ?? "" }
+        let ids = e.a("participants").map { $0.o("athlete")?.s("id") ?? "" }
         var extra = ""
         if kind == "goal" { extra = ty.contains("own") ? "هدف عكسي" : ty.contains("penalty") ? "ركلة جزاء" : names.count > 1 ? "صناعة \(names[1])" : "" }
         if kind == "sub", names.count > 1 { extra = "طلع \(names[1])" }
-        evs.append(Ev(min: e.o("clock")?.s("displayValue") ?? "", kind: kind, home: e.o("team")?.s("id") == hid, who: names.first ?? e.s("shortText"), extra: extra))
+        evs.append(Ev(min: e.o("clock")?.s("displayValue") ?? "", kind: kind, home: e.o("team")?.s("id") == hid, who: names.first ?? e.s("shortText"), extra: extra, ids: ids, og: ty.contains("own")))
     }
     let bt = d.o("boxscore")?.a("teams") ?? []
     func teamStats(_ tid: String) -> [String: String] {
@@ -245,9 +246,13 @@ func fetchDetail(_ slug: String, _ id: String) async throws -> Detail {
     }
     func lineup(_ tid: String) -> Lineup? {
         guard let r = d.a("rosters").first(where: { $0.o("team")?.s("id") == tid }) else { return nil }
-        let pl = r.a("roster").map { p in
-            Player(num: p.s("jersey"), name: p.o("athlete")?.s("displayName") ?? "", pos: p.o("position")?.s("abbreviation") ?? "",
-                   starter: p.b("starter"), place: (p["formationPlace"] as? NSNumber)?.intValue ?? Int(p.s("formationPlace")) ?? 99)
+        let pl = r.a("roster").map { p -> Player in
+            let a = p.o("athlete") ?? [:]
+            let dn = a.s("displayName"); var ln = a.s("lastName"); if ln.isEmpty { ln = dn.components(separatedBy: " ").last ?? dn }
+            if ln.count > 13 { let sn = a.s("shortName"); if !sn.isEmpty { ln = sn } }
+            return Player(num: p.s("jersey"), name: dn, pos: p.o("position")?.s("abbreviation") ?? "",
+                   starter: p.b("starter"), place: (p["formationPlace"] as? NSNumber)?.intValue ?? Int(p.s("formationPlace")) ?? 99,
+                   id: a.s("id"), short: ln, subIn: p.b("subbedIn"))
         }
         if pl.isEmpty { return nil }
         return Lineup(formation: r.s("formation"), players: pl.sorted { a, b in

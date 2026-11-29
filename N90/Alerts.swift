@@ -110,10 +110,10 @@ final class Alerts: ObservableObject {
         let now = Date()
         for p in list.filter({ $0.date > now }).prefix(28) {
             if on("pre"), p.date.addingTimeInterval(-900) > now.addingTimeInterval(20) {
-                await add("pre_" + p.id, p, "⏰ تبدأ بعد ربع ساعة", "\(p.h) × \(p.a)\n\(LNAME[p.slug] ?? "")", at: p.date.addingTimeInterval(-900), sound: nil)
+                await add("pre_" + p.id, p, "⏰ تبدأ بعد ربع ساعة", "\(p.h) × \(p.a)\n\(LNAME[p.slug] ?? "")", at: p.date.addingTimeInterval(-900), sound: "n90_chime.wav")
             }
             if on("ko") {
-                await add("ko_" + p.id, p, "🟢 انطلقت المباراة", "\(p.h) × \(p.a)", at: p.date, sound: "n90_whistle.wav")
+                await add("ko_" + p.id, p, "🟢 انطلقت المباراة", "\(p.h) × \(p.a)", at: p.date, sound: "n90_whistle2.wav")
             }
         }
     }
@@ -138,7 +138,7 @@ final class Alerts: ObservableObject {
     /* إشعار فوري (أهداف/طرد/…) مع شعار الفريق */
     private func post(_ p: P, _ kind: String, _ title: String, _ body: String, logo: String, sound: String? = nil, key: String = "") async {
         guard on(kind), !muted.contains(p.id), allowed else { return }
-        let n = content(p, title, body, sound: sound ?? (kind == "goal" || kind == "var" ? "n90_goal.wav" : kind == "line" || kind == "red" ? nil : "n90_whistle.wav"))
+        let n = content(p, title, body, sound: sound ?? (kind == "goal" ? "n90_goal.wav" : kind == "var" ? "n90_var.wav" : kind == "line" || kind == "red" ? nil : "n90_whistle2.wav"))
         if let a = await attach(logo) { n.attachments = [a] }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "ev_\(p.id)_\(kind)_\(key)", content: n, trigger: nil))
     }
@@ -274,7 +274,7 @@ final class Alerts: ObservableObject {
             let team = g.1.o("team")?.s("id") == m.a.id ? m.a : m.h
             await post(p, "red", "🟥 طرد · \(team.name)", "\(g.2?.s("displayName") ?? "") \(clk(g.1))\n\(score(m))", logo: team.logo, key: "r\(clv(g.1))")
         }
-        if h + a < ph + pa && m.state != "pre" { await post(p, "var", "↩️ انلغى هدف", "رجعت النتيجة: \(score(m))", logo: m.h.logo, key: "v\(h)-\(a)") }
+        if h + a < ph + pa && m.state != "pre" { await post(p, "var", "📺 VAR · انلغى الهدف", "بعد مراجعة الفيديو رجعت النتيجة: \(score(m))", logo: m.h.logo, key: "v\(h)-\(a)") }
 
         let ht = m.sname.contains("HALFTIME"), wasHt = psn.contains("HALFTIME")
         if ht && !wasHt { await post(p, "half", "⏸ نهاية الشوط الأوّل", score(m), logo: m.h.logo, key: "ht") }
