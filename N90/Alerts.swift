@@ -110,10 +110,10 @@ final class Alerts: ObservableObject {
         let now = Date()
         for p in list.filter({ $0.date > now }).prefix(28) {
             if on("pre"), p.date.addingTimeInterval(-900) > now.addingTimeInterval(20) {
-                await add("pre_" + p.id, p, "⏰ تبدأ بعد ربع ساعة", "\(p.h) × \(p.a)\n\(LNAME[p.slug] ?? "")", at: p.date.addingTimeInterval(-900), sound: "n90_chime.wav")
+                await add("pre_" + p.id, p, "⏰ تبدأ بعد ربع ساعة", "\(p.h) × \(p.a)\n\(LNAME[p.slug] ?? "")", at: p.date.addingTimeInterval(-900), sound: "n90_pa.wav")
             }
             if on("ko") {
-                await add("ko_" + p.id, p, "🟢 انطلقت المباراة", "\(p.h) × \(p.a)", at: p.date, sound: "n90_whistle2.wav")
+                await add("ko_" + p.id, p, "🟢 انطلقت المباراة", "\(p.h) × \(p.a)", at: p.date, sound: "n90_ko.wav")
             }
         }
     }
@@ -138,7 +138,7 @@ final class Alerts: ObservableObject {
     /* إشعار فوري (أهداف/طرد/…) مع شعار الفريق */
     private func post(_ p: P, _ kind: String, _ title: String, _ body: String, logo: String, sound: String? = nil, key: String = "") async {
         guard on(kind), !muted.contains(p.id), allowed else { return }
-        let n = content(p, title, body, sound: sound ?? (kind == "goal" ? "n90_goal.wav" : kind == "var" ? "n90_var.wav" : kind == "line" || kind == "red" ? nil : "n90_whistle2.wav"))
+        let n = content(p, title, body, sound: sound ?? (kind == "goal" ? "n90_goal2.wav" : kind == "var" ? "n90_var2.wav" : kind == "line" || kind == "red" ? nil : kind == "half" || kind == "ft" ? "n90_end.wav" : "n90_ko.wav"))
         if let a = await attach(logo) { n.attachments = [a] }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "ev_\(p.id)_\(kind)_\(key)", content: n, trigger: nil))
     }
@@ -156,7 +156,7 @@ final class Alerts: ObservableObject {
         await checkAuth()
         if !allowed { guard await ask() else { return } }
         let p = P(id: "demo", slug: "", date: Date(), h: "فريقك", a: "الخصم", hl: "", al: "", why: "")
-        let n = content(p, "⚽ هدف! فريقك", "فريقك 2 - 1 الخصم\nهذا تنبيه تجريبي · 90'", sound: "n90_goal.wav")
+        let n = content(p, "⚽ هدف! فريقك", "فريقك 2 - 1 الخصم\nهذا تنبيه تجريبي · 90'", sound: "n90_goal2.wav")
         n.subtitle = "تجربة"; n.userInfo = [:]
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "demo_" + UUID().uuidString, content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)))
     }
@@ -278,7 +278,7 @@ final class Alerts: ObservableObject {
 
         let ht = m.sname.contains("HALFTIME"), wasHt = psn.contains("HALFTIME")
         if ht && !wasHt { await post(p, "half", "⏸ نهاية الشوط الأوّل", score(m), logo: m.h.logo, key: "ht") }
-        if wasHt && !ht && m.state == "in" { await post(p, "half", "▶️ بدأ الشوط الثاني", score(m), logo: m.h.logo, key: "2h") }
+        if wasHt && !ht && m.state == "in" { await post(p, "half", "▶️ بدأ الشوط الثاني", score(m), logo: m.h.logo, sound: "n90_ko.wav", key: "2h") }
         if m.state == "post" && ps != "post" {
             let res = h > a ? "فاز \(m.h.name)" : a > h ? "فاز \(m.a.name)" : "تعادل"
             let ex = (m.sname + m.detail).range(of: "AET|PEN|SHOOTOUT", options: .regularExpression) != nil ? " بعد الإضافيّ" : ""
