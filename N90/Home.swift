@@ -437,7 +437,7 @@ struct MatchRow: View {
                     Text("لم تبدأ").font(rx(10, .medium)).foregroundStyle(C.dim)
                 } else if cls == "live" {
                     Text(txt).font(rx(13, .heavy)).foregroundStyle(C.live).lineLimit(1)
-                    Text(m.sname.contains("HALFTIME") ? "بين الشوطين" : "مباشرة").font(rx(10, .semibold)).foregroundStyle(C.live)
+                    if !m.sname.contains("HALFTIME") { Text("مباشرة").font(rx(10, .semibold)).foregroundStyle(C.live) }
                 } else if cls == "off" {
                     Text(txt).font(rx(12, .semibold)).foregroundStyle(C.dim)
                 } else {

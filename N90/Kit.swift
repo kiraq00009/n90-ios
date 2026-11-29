@@ -181,7 +181,7 @@ private struct PitchPlayer: View {
                 .overlay(Circle().stroke(.white.opacity(0.55), lineWidth: 1.5))
                 .overlay(Text(p.num).font(anton(14)).foregroundStyle(ink))
                 .overlay(alignment: .topTrailing) {
-                    HStack(spacing: 1) { ForEach(Array(b.filter { $0.0 != "in" }.prefix(3).enumerated()), id: \.offset) { _, x in badge(x.0, x.1) } }.offset(x: 12, y: -4)
+                    HStack(spacing: 1) { ForEach(Array(b.filter { $0.0 != "in" }.prefix(3).enumerated()), id: \.offset) { _, x in badge(x.0, x.1) } }.offset(x: 10, y: -4)
                 }
             Text(p.short.isEmpty ? p.name : p.short).font(rx(10, .semibold)).foregroundStyle(.white).lineLimit(1)
                 .padding(.horizontal, 4).background(RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.35)))
