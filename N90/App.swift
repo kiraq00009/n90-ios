@@ -119,6 +119,13 @@ struct Root: View {
             }.tabItem { Label("ملفّي", systemImage: "person.crop.circle") }.tag("me")
         }
         .tint(C.brand)
+        // روابط الودجت ونشاط شاشة القفل: n90://m/slug/id
+        .onOpenURL { u in
+            guard u.scheme == "n90", u.host == "m" else { return }
+            let p = u.pathComponents.filter { $0 != "/" }
+            guard p.count >= 2 else { return }
+            nav.tab = "m"; var np = NavigationPath(); np.append(Route.match(p[0], p[1], nil)); nav.path = np
+        }
     }
     @ViewBuilder func dest(_ r: Route) -> some View {
         switch r {

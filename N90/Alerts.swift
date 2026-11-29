@@ -197,6 +197,7 @@ final class Alerts: ObservableObject {
                 let m = parseEvent(e, slug)
                 let det = e.a("competitions").first?.a("details") ?? []
                 await step(p, m, det)
+                LiveActs.sync(m)
                 if m.state == "in" { live = true }
             }
         }

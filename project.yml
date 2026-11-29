@@ -11,6 +11,9 @@ targets:
     platform: iOS
     sources:
       - path: N90
+      - path: Shared
+    dependencies:
+      - target: N90Widget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: watch.dawwirli.n90
@@ -34,8 +37,38 @@ targets:
         CFBundleDevelopmentRegion: ar
         UIAppFonts: [readex.ttf, anton.ttf]
         UIBackgroundModes: [fetch]
+        NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: watch.dawwirli.n90
+            CFBundleURLSchemes: [n90]
         NSCalendarsUsageDescription: "حتى نضيف المباراة لتقويمك"
         NSCalendarsWriteOnlyAccessUsageDescription: "حتى نضيف المباراة لتقويمك"
         BGTaskSchedulerPermittedIdentifiers: [watch.dawwirli.n90.refresh]
         UILaunchScreen:
           UIColorName: LaunchBG
+  N90Widget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: N90Widget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: watch.dawwirli.n90.widget
+        PRODUCT_NAME: N90Widget
+        MARKETING_VERSION: "2.5.0"
+        CURRENT_PROJECT_VERSION: "8"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "90 دقيقة"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        SKIP_INSTALL: YES
+    info:
+      path: N90Widget/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: ar
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
