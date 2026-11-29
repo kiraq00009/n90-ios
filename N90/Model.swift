@@ -234,7 +234,14 @@ func momOf(_ d: J, _ comp: J, _ state: String) -> Mom? {
     }
     if n < 8 { return nil }
     let nb = max(18, last + 1)
-    func sm(_ o: [Int: Double]) -> [Double] { (0..<nb).map { (o[$0 - 1] ?? 0) * 0.25 + (o[$0] ?? 0) * 0.5 + (o[$0 + 1] ?? 0) * 0.25 } }
+    func sm(_ o: [Int: Double]) -> [Double] {
+        var r: [Double] = []
+        for i in 0..<nb {
+            let p: Double = o[i - 1] ?? 0, c: Double = o[i] ?? 0, n: Double = o[i + 1] ?? 0
+            r.append(p * 0.25 + c * 0.5 + n * 0.25)
+        }
+        return r
+    }
     return Mom(h: sm(H), a: sm(A), goals: G, nb: nb)
 }
 
