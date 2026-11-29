@@ -15,8 +15,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: watch.dawwirli.n90
         PRODUCT_NAME: N90
-        MARKETING_VERSION: "2.4.0"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "2.5.0"
+        CURRENT_PROJECT_VERSION: "8"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -34,6 +34,8 @@ targets:
         CFBundleDevelopmentRegion: ar
         UIAppFonts: [readex.ttf, anton.ttf]
         UIBackgroundModes: [fetch]
+        NSCalendarsUsageDescription: "حتى نضيف المباراة لتقويمك"
+        NSCalendarsWriteOnlyAccessUsageDescription: "حتى نضيف المباراة لتقويمك"
         BGTaskSchedulerPermittedIdentifiers: [watch.dawwirli.n90.refresh]
         UILaunchScreen:
           UIColorName: LaunchBG

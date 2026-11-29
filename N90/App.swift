@@ -7,6 +7,7 @@ enum Route: Hashable {
     case article(News)
     case alerts, shop
     case site(String)
+    case player(String), rank
 }
 
 /* إشعار التذكير لمّا ينداس يفتح المباراة */
@@ -125,6 +126,8 @@ struct Root: View {
         case let .article(n): ArticleView(n: n)
         case .alerts: AlertsView()
         case .shop: ShopView()
+        case let .player(id): PlayerView(id: id)
+        case .rank: RankView()
         case let .site(p): SiteView(start: p).id(p + acc.token).background(C.turf).navigationBarTitleDisplayMode(.inline)
         }
     }

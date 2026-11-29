@@ -207,7 +207,36 @@ struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: Str
 struct Stat: Hashable { var label, h, a: String; var hv, av: Double }
 struct Player: Hashable { var num, name, pos: String; var starter: Bool; var place: Int; var id = ""; var short = ""; var subIn = false }
 struct Lineup { var formation: String; var players: [Player] }
-struct Detail { var m: Match; var events: [Ev]; var stats: [Stat]; var home, away: Lineup? }
+struct Detail { var m: Match; var events: [Ev]; var stats: [Stat]; var home, away: Lineup?; var mom: Mom? = nil }
+/* 2.5: ضغط المباراة — وزن التسديدات/الركنيّات/الأهداف كلّ ٥ دقايق (نفس الموقع) */
+struct Mom { var h, a: [Double]; var goals: [(Double, Bool)]; var nb: Int }
+private let MOMW: [String: Double] = ["shot-on-target": 3, "shot-off-target": 1.5, "shot-blocked": 1.2, "shot-hit-woodwork": 2.5, "corner-awarded": 1,
+    "penalty---scored": 5, "penalty---saved": 3, "penalty---missed": 2]
+private func jnum(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue ?? (v as? String).flatMap { Double($0) } }
+func momOf(_ d: J, _ comp: J, _ state: String) -> Mom? {
+    let cm = d.a("commentary")
+    if state == "pre" || cm.count < 15 { return nil }
+    var side: [String: Bool] = [:]
+    for c in comp.a("competitors") { guard let t = c.o("team") else { continue }; let home = c.s("homeAway") == "home"
+        for k in ["displayName", "shortDisplayName", "name"] { let n = t.s(k); if !n.isEmpty { side[n.lowercased()] = home } } }
+    var H: [Int: Double] = [:], A: [Int: Double] = [:], G: [(Double, Bool)] = [], last = 0, n = 0
+    for x in cm {
+        guard let pl = x.o("play") else { continue }
+        let ty = pl.o("type")?.s("type") ?? ""; let isG = ty.contains("goal") && !ty.contains("own")
+        guard let w = isG ? 5 : MOMW[ty] else { continue }
+        guard let home = side[(pl.o("team")?.s("displayName") ?? "").lowercased()] else { continue }
+        let per = Int(pl.o("period")?.s("number") ?? "") ?? 1
+        let raw = (jnum(x.o("time")?["value"]) ?? jnum(pl.o("clock")?["value"]) ?? 0) / 60
+        let mn = per == 1 ? min(raw, 47) : per == 2 ? max(45, min(raw, 97)) : min(raw, 125)
+        let k = min(Int(mn / 5), 24)
+        if home { H[k, default: 0] += w } else { A[k, default: 0] += w }
+        n += 1; last = max(last, k); if isG { G.append((mn, home)) }
+    }
+    if n < 8 { return nil }
+    let nb = max(18, last + 1)
+    func sm(_ o: [Int: Double]) -> [Double] { (0..<nb).map { (o[$0 - 1] ?? 0) * 0.25 + (o[$0] ?? 0) * 0.5 + (o[$0 + 1] ?? 0) * 0.25 } }
+    return Mom(h: sm(H), a: sm(A), goals: G, nb: nb)
+}
 
 private let STATS: [(String, String)] = [
     ("possessionPct", "الاستحواذ"), ("totalShots", "التسديدات"), ("shotsOnTarget", "على المرمى"), ("wonCorners", "الركنيات"),
@@ -260,7 +289,7 @@ func fetchDetail(_ slug: String, _ id: String) async throws -> Detail {
             return (a.starter ? a.place : 99) < (b.starter ? b.place : 99)
         })
     }
-    return Detail(m: m, events: evs, stats: stats, home: lineup(hid), away: lineup(m.a.id))
+    return Detail(m: m, events: evs, stats: stats, home: lineup(hid), away: lineup(m.a.id), mom: momOf(d, comp, m.state))
 }
 
 /* ——— الترتيب ——— */

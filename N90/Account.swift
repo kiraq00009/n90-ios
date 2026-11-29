@@ -94,6 +94,7 @@ struct AccountView: View {
 
                 group {
                     NavigationLink(value: Route.shop) { RowItem(icon: "tshirt.fill", tint: C.gold, title: "الخزانة والمتجر", sub: "أطقم، إطارات، شارات، ألوان الاسم") }
+                    NavigationLink(value: Route.rank) { RowItem(icon: "trophy.fill", tint: C.gold, title: "ترتيب المتوقّعين", sub: "مين أكثر واحد يصيب بالتوقّعات هالأسبوع") }
                     NavigationLink(value: Route.alerts) {
                         RowItem(icon: "bell.badge.fill", tint: C.brand, title: "التنبيهات", sub: al.allowed ? "\(store.favs.count) فرق · \(al.plan.filter { !al.done($0.id) }.count) مباريات جاية" : "مطفّية — دوس حتى تفعّلها")
                     }

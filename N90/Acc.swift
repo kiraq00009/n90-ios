@@ -110,6 +110,13 @@ final class Acc: ObservableObject {
         cat = j.a("cat").map { Item(id: $0.s("id"), slot: $0.s("slot"), n: $0.s("n"), p: Int($0.s("p")) ?? 0, v: $0.s("v")) }
         var r: [String: Int] = [:]; for (k, v) in j.o("r") ?? [:] { r[k] = (v as? NSNumber)?.intValue ?? 0 }; rewards = r
     }
+    /* ——— التوقّعات (2.5) ——— */
+    func pred(_ mid: String, _ slug: String, _ h: Int, _ a: Int) async throws {
+        let j = try await call("/90min/social/pred", ["mid": mid, "slug": slug, "h": h, "a": a], auth: true)
+        if let m = j.o("me") { me = parseMe(m) }
+    }
+    func predTop(_ w: String) async throws -> J { try await call("/90min/social/pred/top?w=\(w)&me=\(me?.id ?? "")") }
+    func predCrowd(_ mid: String) async throws -> J { try await call("/90min/social/pred/m?mid=\(mid)") }
     func buy(_ id: String) async throws { me = parseMe(try await call("/90min/social/buy", ["id": id], auth: true).o("me") ?? [:]) }
     func equip(_ slot: String, _ id: String) async throws { me = parseMe(try await call("/90min/social/equip", ["slot": slot, "id": id], auth: true).o("me") ?? [:]) }
 }

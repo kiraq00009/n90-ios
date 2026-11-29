@@ -105,7 +105,9 @@ struct PitchCard: View {
                                             let u = Double(j + 1) / Double(line.count + 1)
                                             let vy = home ? 0.07 + f * 0.37 : 0.93 - f * 0.37
                                             let vx = home ? 0.08 + (1 - u) * 0.84 : 0.08 + u * 0.84
-                                            PitchPlayer(p: pl, bg: home ? K.h : K.a, ink: home ? K.hInk : K.aInk, b: bad[pl.id] ?? [])
+                                            NavigationLink(value: Route.player(pl.id)) {
+                                                PitchPlayer(p: pl, bg: home ? K.h : K.a, ink: home ? K.hInk : K.aInk, b: bad[pl.id] ?? [])
+                                            }.buttonStyle(.plain).disabled(pl.id.isEmpty)
                                                 .frame(width: 76).position(x: W * vx, y: H * vy + 8)
                                         }
                                     }
@@ -149,7 +151,8 @@ struct PitchCard: View {
                                     Spacer()
                                     ForEach(Array((bad[p.id] ?? []).filter { $0.0 != "in" && $0.0 != "out" }.enumerated()), id: \.offset) { _, b in pitchBadge(b.0, b.1) }
                                     if let inn { Text("↑ \(inn.1)").font(rx(12, .bold)).foregroundStyle(C.win) }
-                                }.padding(.horizontal, 14).padding(.vertical, 5)
+                                }.padding(.horizontal, 14).padding(.vertical, 5).contentShape(Rectangle())
+                                .overlay { if !p.id.isEmpty { NavigationLink(value: Route.player(p.id)) { Color.clear }.buttonStyle(.plain) } }
                             }
                             Rectangle().fill(C.line).frame(height: 1).padding(.top, 4)
                         }

@@ -14,6 +14,8 @@ struct DetailView: View {
             VStack(spacing: 0) {
                 if let m { head(m) } else if err { EmptyBox(title: "ما كدرنا نجيب المباراة", body_: "تأكّد من النت وارجع جرّب.") } else { Skel(h: 180).padding(16) }
                 if let m {
+                    PredBox(m: m)
+                    MatchActs(m: m)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             Chip(text: "الأحداث", on: tab == "ev") { tab = "ev" }
@@ -72,11 +74,14 @@ struct DetailView: View {
     @ViewBuilder private func content(_ dd: Detail, _ m: Match) -> some View {
         switch tab {
         case "ev":
+            if let mo = dd.mom { MomCard(m: dd.m, mo: mo).padding(.horizontal, 12).padding(.bottom, 10) }
             if dd.events.isEmpty { EmptyBox(title: m.state == "pre" ? "المباراة بعد ما بدت" : "ماكو أحداث مسجّلة", body_: m.state == "pre" ? "الأهداف والبطاقات تطلع هنا أوّل بأوّل." : "") }
             else {
                 CardBox { VStack(spacing: 0) { ForEach(Array(dd.events.reversed().enumerated()), id: \.offset) { i, e in
                     if i > 0 { Rectangle().fill(C.line).frame(height: 1) }
-                    EventRow(e: e)
+                    if let pid = e.ids.first, !pid.isEmpty {
+                        NavigationLink(value: Route.player(pid)) { EventRow(e: e).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    } else { EventRow(e: e) }
                 } } }.padding(.horizontal, 12)
             }
         case "st":
