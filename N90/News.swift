@@ -6,7 +6,7 @@ struct TablesView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Header(title: "الترتيب", sub: "فرقك تنعلّم بالأحمر")
+                Header(title: L("الترتيب", "Standings"), sub: L("فرقك تنعلّم بالأحمر", "Your teams are highlighted in red"))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) { ForEach(TABLES, id: \.self) { s in Chip(text: LNAME[s] ?? s, on: s == slug) { slug = s } } }.padding(.horizontal, 12)
                 }.padding(.bottom, 14)
@@ -23,15 +23,15 @@ struct NewsView: View {
         let shown = (list ?? []).filter { src == "all" || $0.src == src }
         ScrollView {
             LazyVStack(spacing: 0) {
-                Header(title: "الأخبار", sub: "آخر الأخبار الرياضيّة بالعربيّ")
+                Header(title: L("الأخبار", "News"), sub: L("آخر الأخبار الرياضيّة بالعربيّ", "Latest sports news (in Arabic)"))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        Chip(text: "الكلّ", on: src == "all") { src = "all" }
-                        ForEach(NSRC, id: \.0) { k, n in Chip(text: n, on: src == k) { src = k } }
+                        Chip(text: L("الكلّ", "All"), on: src == "all") { src = "all" }
+                        ForEach(NSRC, id: \.0) { k, _ in Chip(text: srcName(k), on: src == k) { src = k } }
                     }.padding(.horizontal, 12)
                 }.padding(.bottom, 12)
                 if list == nil { ForEach(0..<4, id: \.self) { _ in Skel(h: 110).padding(.horizontal, 12).padding(.vertical, 6) } }
-                else if shown.isEmpty { EmptyBox(title: "ما وصلت أخبار", body_: "تأكّد من النت وجرّب مرّة ثانية.", action: "حدّث") { Task { list = nil; list = await fetchNews() } } }
+                else if shown.isEmpty { EmptyBox(title: L("ما وصلت أخبار", "No news yet"), body_: L("تأكّد من النت وجرّب مرّة ثانية.", "Check your connection and try again."), action: L("حدّث", "Refresh")) { Task { list = nil; list = await fetchNews() } } }
                 else {
                     let first = shown[0]
                     NavigationLink(value: Route.article(first)) { LeadNews(n: first) }.buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 4)
@@ -45,7 +45,7 @@ struct NewsView: View {
     }
 }
 
-private func meta(_ n: News) -> String { [srcName(n.src), ago(n.at)].filter { !$0.isEmpty }.joined(separator: "، ") }
+private func meta(_ n: News) -> String { [srcName(n.src), ago(n.at)].filter { !$0.isEmpty }.joined(separator: L("، ", " · ")) }
 
 private struct Pic: View {
     let url: String
@@ -97,7 +97,7 @@ struct ArticleView: View {
                 if !im.isEmpty { Pic(url: im).frame(height: 220).frame(maxWidth: .infinity).clipped() }
                 VStack(alignment: .leading, spacing: 8) {
                     Text((a?.t.isEmpty == false ? a!.t : n.t)).font(rx(22, .heavy)).foregroundStyle(C.chalk)
-                    Text([a?.by ?? "", ago(n.at)].filter { !$0.isEmpty }.joined(separator: "، ")).font(rx(12, .medium)).foregroundStyle(C.dim)
+                    Text([a?.by ?? "", ago(n.at)].filter { !$0.isEmpty }.joined(separator: L("، ", " · "))).font(rx(12, .medium)).foregroundStyle(C.dim)
                 }.padding(.horizontal, 18).padding(.vertical, 16)
                 if let a, !a.blocks.isEmpty {
                     ForEach(Array(a.blocks.enumerated()), id: \.offset) { _, b in
@@ -109,10 +109,10 @@ struct ArticleView: View {
                         }
                     }
                     Button { if let u = URL(string: n.u) { openURL(u) } } label: {
-                        Text("المصدر: \(srcName(n.src)) — افتح الخبر الأصليّ").font(rx(13, .semibold)).foregroundStyle(C.mute)
+                        Text(L("المصدر: \(srcName(n.src)) — افتح الخبر الأصليّ", "Source: \(srcName(n.src)) — open the original article")).font(rx(13, .semibold)).foregroundStyle(C.mute)
                     }.padding(18)
                 } else if a != nil || err {
-                    EmptyBox(title: "ما كدرنا نعرض الخبر هنا", body_: "تكدر تفتحه بموقعه الأصليّ.", action: "افتح بالمتصفّح") { if let u = URL(string: n.u) { openURL(u) } }
+                    EmptyBox(title: L("ما كدرنا نعرض الخبر هنا", "Couldn't show this article here"), body_: L("تكدر تفتحه بموقعه الأصليّ.", "You can open it on the original site."), action: L("افتح بالمتصفّح", "Open in browser")) { if let u = URL(string: n.u) { openURL(u) } }
                 } else {
                     ForEach(0..<4, id: \.self) { _ in Skel(h: 60).padding(.horizontal, 18).padding(.vertical, 6) }
                 }

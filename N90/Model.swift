@@ -79,7 +79,18 @@ let LEAGUES: [(String, String)] = [
     ("ger.dfb_pokal", "كأس ألمانيا"), ("fra.coupe_de_france", "كأس فرنسا"), ("fifa.world", "كأس العالم"),
     ("fifa.friendly", "مباريات وديّة دوليّة"),
 ]
-let LNAME: [String: String] = Dictionary(uniqueKeysWithValues: LEAGUES)
+private let LNAME_AR: [String: String] = Dictionary(uniqueKeysWithValues: LEAGUES)
+private let LNAME_EN: [String: String] = [
+    "uefa.champions": "Champions League", "eng.1": "Premier League", "esp.1": "LaLiga",
+    "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1",
+    "ksa.1": "Saudi Pro League", "uefa.europa": "Europa League", "uefa.europa.conf": "Conference League",
+    "afc.champions": "AFC Champions League Elite", "caf.champions": "CAF Champions League", "esp.copa_del_rey": "Copa del Rey",
+    "eng.fa": "FA Cup", "eng.league_cup": "EFL Cup", "ita.coppa_italia": "Coppa Italia",
+    "ger.dfb_pokal": "DFB-Pokal", "fra.coupe_de_france": "Coupe de France", "fifa.world": "World Cup",
+    "fifa.friendly": "International Friendlies",
+]
+/* 2.7.0: اسم البطولة حسب لغة التطبيق (محسوب كلّ مرّة حتى يتبدّل وقت تبديل اللغة) */
+var LNAME: [String: String] { Lang.en ? LNAME_EN : LNAME_AR }
 let LPRIO: [String: Int] = Dictionary(uniqueKeysWithValues: LEAGUES.enumerated().map { ($0.element.0, $0.offset) })
 let TABLES = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "ksa.1", "uefa.champions"]
 @MainActor var LLOGO: [String: String] = [:]
@@ -105,6 +116,7 @@ enum Teams {
     static func ar(_ t: J?) -> String {
         guard let t else { return "" }
         let dn = t.s("displayName"), n = t.s("name"), sn = t.s("shortDisplayName")
+        if Lang.en { return sn.isEmpty ? (dn.isEmpty ? n : dn) : sn }     // 2.7.0: بالإنكليزي اسم ESPN نفسه
         return map[dn] ?? map[n] ?? map[sn] ?? (sn.isEmpty ? dn : sn)
     }
 }
@@ -144,28 +156,30 @@ func parseEvent(_ e: J, _ slug: String) -> Match {
 /* حالة المباراة: نوع (live/ft/pre/off) + نصّ */
 func status(_ m: Match) -> (String, String) {
     func has(_ p: String, _ s: String) -> Bool { s.range(of: p, options: .regularExpression) != nil }
-    if m.sname.contains("POSTPONED") { return ("off", "مؤجّلة") }
-    if has("CANCEL|ABANDON|FORFEIT", m.sname) { return ("off", "ملغاة") }
+    if m.sname.contains("POSTPONED") { return ("off", L("مؤجّلة", "Postponed")) }
+    if has("CANCEL|ABANDON|FORFEIT", m.sname) { return ("off", L("ملغاة", "Cancelled")) }
     if m.state == "in" {
-        if m.sname.contains("HALFTIME") { return ("live", "استراحة") }
-        if has("SHOOTOUT|PENALTY", m.sname) { return ("live", "ركلات الترجيح") }
-        return ("live", (!m.clock.isEmpty && m.clock != "0'") ? m.clock : "مباشر")
+        if m.sname.contains("HALFTIME") { return ("live", L("استراحة", "HT")) }
+        if has("SHOOTOUT|PENALTY", m.sname) { return ("live", L("ركلات الترجيح", "Penalties")) }
+        return ("live", (!m.clock.isEmpty && m.clock != "0'") ? m.clock : L("مباشر", "Live"))
     }
-    if m.state == "post" { return ("ft", has("AET|PEN|EXTRA|SHOOTOUT", m.sname + " " + m.detail) ? "انتهت بعد الإضافيّ" : "انتهت") }
+    if m.state == "post" { return ("ft", isAET(m) ? L("انتهت بعد الإضافيّ", "AET") : L("انتهت", "FT")) }
     return ("pre", hm(m.date))
 }
+/* انتهت بعد الوقت الإضافيّ/الترجيح؟ (من بيانات المباراة، مو من النصّ المعروض) */
+func isAET(_ m: Match) -> Bool { (m.sname + " " + m.detail).range(of: "AET|PEN|EXTRA|SHOOTOUT", options: .regularExpression) != nil }
 
 let AR = Locale(identifier: "ar@numbers=latn")
 func hm(_ d: Date) -> String {
     let c = Calendar.current.dateComponents([.hour, .minute], from: d)
     let h24 = c.hour ?? 0, h = h24 % 12 == 0 ? 12 : h24 % 12
-    return String(format: "%d:%02d %@", h, c.minute ?? 0, h24 < 12 ? "ص" : "م")
+    return String(format: "%d:%02d %@", h, c.minute ?? 0, h24 < 12 ? L("ص", "AM") : L("م", "PM"))
 }
 func dayStart(_ off: Int) -> Date { Calendar.current.date(byAdding: .day, value: off, to: Calendar.current.startOfDay(for: Date()))! }
 private func ymd(_ d: Date) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd"; return f.string(from: d) }
-func fmt(_ d: Date, _ p: String) -> String { let f = DateFormatter(); f.locale = AR; f.dateFormat = p; return f.string(from: d) }
+func fmt(_ d: Date, _ p: String) -> String { let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = p; return f.string(from: d) }
 func dayLabel(_ off: Int) -> String {
-    switch off { case 0: return "اليوم"; case -1: return "أمس"; case 1: return "باچر"; default: return fmt(dayStart(off), "EEE d") }
+    switch off { case 0: return L("اليوم", "Today"); case -1: return L("أمس", "Yesterday"); case 1: return L("باچر", "Tomorrow"); default: return fmt(dayStart(off), "EEE d") }
 }
 func dayLong(_ d: Date) -> String { fmt(d, "EEEE d MMMM") }
 
@@ -233,7 +247,7 @@ func fetchDay(_ off: Int) async throws -> [Match] {
 }
 
 /* ——— تفاصيل المباراة ——— */
-struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: String; var ids: [String] = []; var og = false; var clip = "" }
+struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: String; var ids: [String] = []; var og = false; var clip = ""; var pen = false; var assist = "" }
 struct Stat: Hashable { var label, h, a: String; var hv, av: Double }
 struct Player: Hashable { var num, name, pos: String; var starter: Bool; var place: Int; var id = ""; var short = ""; var subIn = false }
 struct Lineup { var formation: String; var players: [Player] }
@@ -275,11 +289,11 @@ func momOf(_ d: J, _ comp: J, _ state: String) -> Mom? {
     return Mom(h: sm(H), a: sm(A), goals: G, nb: nb)
 }
 
-private let STATS: [(String, String)] = [
-    ("possessionPct", "الاستحواذ"), ("totalShots", "التسديدات"), ("shotsOnTarget", "على المرمى"), ("wonCorners", "الركنيات"),
-    ("foulsCommitted", "الأخطاء"), ("offsides", "التسلّل"), ("yellowCards", "إنذارات"), ("redCards", "طرد"), ("saves", "تصدّيات"),
-    ("totalPasses", "التمريرات"), ("accuratePasses", "تمريرات صحيحة"),
-]
+private var STATS: [(String, String)] { [
+    ("possessionPct", L("الاستحواذ", "Possession")), ("totalShots", L("التسديدات", "Shots")), ("shotsOnTarget", L("على المرمى", "Shots on target")), ("wonCorners", L("الركنيات", "Corners")),
+    ("foulsCommitted", L("الأخطاء", "Fouls")), ("offsides", L("التسلّل", "Offsides")), ("yellowCards", L("إنذارات", "Yellow cards")), ("redCards", L("طرد", "Red cards")), ("saves", L("تصدّيات", "Saves")),
+    ("totalPasses", L("التمريرات", "Passes")), ("accuratePasses", L("تمريرات صحيحة", "Accurate passes")),
+] }
 
 func fetchDetail(_ slug: String, _ id: String) async throws -> Detail {
     let d = try await Net.json("\(Net.API)/site/v2/sports/soccer/\(slug)/summary?event=\(id)", ttl: 15)
@@ -295,9 +309,11 @@ func fetchDetail(_ slug: String, _ id: String) async throws -> Detail {
         let names = e.a("participants").map { $0.o("athlete")?.s("displayName") ?? "" }
         let ids = e.a("participants").map { $0.o("athlete")?.s("id") ?? "" }
         var extra = ""
-        if kind == "goal" { extra = ty.contains("own") ? "هدف عكسي" : ty.contains("penalty") ? "ركلة جزاء" : names.count > 1 ? "صناعة \(names[1])" : "" }
-        if kind == "sub", names.count > 1 { extra = "طلع \(names[1])" }
-        evs.append(Ev(min: e.o("clock")?.s("displayValue") ?? "", kind: kind, home: e.o("team")?.s("id") == hid, who: names.first ?? e.s("shortText"), extra: extra, ids: ids, og: ty.contains("own")))
+        let pen = kind == "goal" && !ty.contains("own") && ty.contains("penalty")
+        let assist = kind == "goal" && !ty.contains("own") && !ty.contains("penalty") && names.count > 1 ? names[1] : ""
+        if kind == "goal" { extra = ty.contains("own") ? L("هدف عكسي", "Own goal") : pen ? L("ركلة جزاء", "Penalty") : !assist.isEmpty ? L("صناعة \(assist)", "Assist: \(assist)") : "" }
+        if kind == "sub", names.count > 1 { extra = L("طلع \(names[1])", "Off: \(names[1])") }
+        evs.append(Ev(min: e.o("clock")?.s("displayValue") ?? "", kind: kind, home: e.o("team")?.s("id") == hid, who: names.first ?? e.s("shortText"), extra: extra, ids: ids, og: ty.contains("own"), pen: pen, assist: assist))
     }
     evs = withClips(d, evs)
     let bt = d.o("boxscore")?.a("teams") ?? []
@@ -355,7 +371,8 @@ func fetchTable(_ slug: String) async throws -> [TGroup] {
 /* ——— الأخبار (RSS عربيّ عبر الموقع) + قارئ الخبر ——— */
 struct News: Identifiable, Hashable { var t, u, d, im: String; var at: Date; var src: String; var id: String { u } }
 let NSRC: [(String, String)] = [("sky", "سكاي نيوز عربية"), ("cnn", "CNN بالعربيّة"), ("rt", "RT عربي")]
-func srcName(_ k: String) -> String { NSRC.first { $0.0 == k }?.1 ?? "" }
+private let NSRC_EN: [String: String] = ["sky": "Sky News Arabia", "cnn": "CNN Arabic", "rt": "RT Arabic"]
+func srcName(_ k: String) -> String { Lang.en ? (NSRC_EN[k] ?? "") : (NSRC.first { $0.0 == k }?.1 ?? "") }
 
 private final class RSS: NSObject, XMLParserDelegate {
     var out: [News] = []; let src: String
@@ -416,12 +433,12 @@ func ago(_ t: Date) -> String {
     if t == .distantPast { return "" }
     let m = Int(Date().timeIntervalSince(t) / 60)
     switch m {
-    case ..<1: return "هسّه"
-    case ..<60: return "قبل \(m) دقيقة"
-    case ..<120: return "قبل ساعة"
-    case ..<1440: return "قبل \(m / 60) ساعات"
-    case ..<2880: return "أمس"
-    default: return "قبل \(m / 1440) أيّام"
+    case ..<1: return L("هسّه", "Just now")
+    case ..<60: return L("قبل \(m) دقيقة", "\(m)m ago")
+    case ..<120: return L("قبل ساعة", "1h ago")
+    case ..<1440: return L("قبل \(m / 60) ساعات", "\(m / 60)h ago")
+    case ..<2880: return L("أمس", "Yesterday")
+    default: return L("قبل \(m / 1440) أيّام", "\(m / 1440)d ago")
     }
 }
 

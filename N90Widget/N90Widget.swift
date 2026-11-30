@@ -29,7 +29,8 @@ private func teamsMap() async -> [String: String] {
 }
 
 private func loadToday() async -> [WMatch]? {
-    let names = await teamsMap()
+    let names: [String: String]          // 2.7.0: بالإنكليزي أسماء ESPN نفسها
+    if Lang.en { names = [:] } else { names = await teamsMap() }
     let day = ymd(Date()), iso = ISO8601DateFormatter()
     let isoNoSec: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd'T'HH:mmX"; return f }()
     var out: [WMatch] = [], any = false
@@ -65,8 +66,8 @@ private func loadToday() async -> [WMatch]? {
 }
 
 struct ScoresProvider: TimelineProvider {
-    private static let demo = [WMatch(id: "1", slug: "eng.1", h: "آرسنال", a: "مانشستر سيتي", hs: "2", ag: "1", state: "in", clock: "67'", date: Date()),
-                               WMatch(id: "2", slug: "esp.1", h: "ريال مدريد", a: "برشلونة", hs: "", ag: "", state: "pre", clock: "", date: Date().addingTimeInterval(7200))]
+    private static var demo: [WMatch] { [WMatch(id: "1", slug: "eng.1", h: L("آرسنال", "Arsenal"), a: L("مانشستر سيتي", "Man City"), hs: "2", ag: "1", state: "in", clock: "67'", date: Date()),
+                               WMatch(id: "2", slug: "esp.1", h: L("ريال مدريد", "Real Madrid"), a: L("برشلونة", "Barcelona"), hs: "", ag: "", state: "pre", clock: "", date: Date().addingTimeInterval(7200))] }
     func placeholder(in context: Context) -> ScoresEntry { ScoresEntry(date: Date(), ms: Self.demo, ok: true) }
     func getSnapshot(in context: Context, completion: @escaping (ScoresEntry) -> Void) {
         if context.isPreview { completion(placeholder(in: context)); return }
@@ -91,19 +92,19 @@ struct ScoresView: View {
         Group {
             switch fam {
             case .accessoryRectangular: rect
-            case .accessoryInline: Text(e.ms.first.map { "\($0.h) \(mid($0)) \($0.a)" } ?? "90 دقيقة")
+            case .accessoryInline: Text(e.ms.first.map { "\($0.h) \(mid($0)) \($0.a)" } ?? L("90 دقيقة", "90 Minutes"))
             default: board
             }
         }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, Lang.dir)
         .widgetURL(URL(string: e.ms.first.map { "n90://m/\($0.slug)/\($0.id)" } ?? "n90://home"))
     }
     private var rect: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let m = e.ms.first {
-                Text(m.state == "in" ? "مباشر \(m.clock)" : m.state == "pre" ? "اليوم \(hhmm(m.date))" : "انتهت").font(.system(size: 11, weight: .semibold))
+                Text(m.state == "in" ? L("مباشر \(m.clock)", "LIVE \(m.clock)") : m.state == "pre" ? L("اليوم \(hhmm(m.date))", "Today \(hhmm(m.date))") : L("انتهت", "FT")).font(.system(size: 11, weight: .semibold))
                 Text("\(m.h) \(m.state == "pre" ? "×" : mid(m)) \(m.a)").font(.system(size: 14, weight: .bold)).lineLimit(2)
-            } else { Text("90 دقيقة").font(.headline); Text("ماكو مباريات اليوم").font(.caption) }
+            } else { Text(L("90 دقيقة", "90 Minutes")).font(.headline); Text(L("ماكو مباريات اليوم", "No matches today")).font(.caption) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var board: some View {
@@ -112,12 +113,12 @@ struct ScoresView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text("90").font(.system(size: 15, weight: .black)).foregroundStyle(BRAND)
-                Text(live > 0 ? "مباشر الحين: \(live)" : "مباريات اليوم").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                Text(live > 0 ? L("مباشر الحين: \(live)", "Live now: \(live)") : L("مباريات اليوم", "Today's matches")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Text(hhmm(e.date)).font(.system(size: 10)).foregroundStyle(.secondary)
             }
-            if !e.ok { Spacer(); Text("ما كو نت").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity); Spacer() }
-            else if e.ms.isEmpty { Spacer(); Text("ماكو مباريات اليوم").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity); Spacer() }
+            if !e.ok { Spacer(); Text(L("ما كو نت", "No connection")).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity); Spacer() }
+            else if e.ms.isEmpty { Spacer(); Text(L("ماكو مباريات اليوم", "No matches today")).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity); Spacer() }
             else {
                 ForEach(e.ms.prefix(n), id: \.self) { m in
                     Link(destination: URL(string: "n90://m/\(m.slug)/\(m.id)")!) {
@@ -155,8 +156,8 @@ private struct WBg: ViewModifier {
 struct ScoresWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "n90.scores", provider: ScoresProvider()) { ScoresView(e: $0) }
-            .configurationDisplayName("نتايج 90 دقيقة")
-            .description("مباريات اليوم، الحيّة أوّل")
+            .configurationDisplayName(L("نتايج 90 دقيقة", "90 Minutes scores"))
+            .description(L("مباريات اليوم، الحيّة أوّل", "Today's matches, live first"))
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -169,17 +170,18 @@ struct N90LiveWidget: Widget {
             LockView(a: ctx.attributes, s: ctx.state).activityBackgroundTint(BG).activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "n90://m/\(ctx.attributes.slug)/\(ctx.attributes.id)"))
         } dynamicIsland: { ctx in
-            DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { Text(ctx.attributes.a).font(.system(size: 14, weight: .semibold)).lineLimit(1) }
-                DynamicIslandExpandedRegion(.trailing) { Text(ctx.attributes.h).font(.system(size: 14, weight: .semibold)).lineLimit(1) }
-                DynamicIslandExpandedRegion(.center) { Text("\(ctx.state.ag) - \(ctx.state.hs)").font(.system(size: 26, weight: .heavy)) }
+            let en = ctx.attributes.en ?? false     // 2.7.0: بالإنكليزي المضيف يسار
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Text(en ? ctx.attributes.h : ctx.attributes.a).font(.system(size: 14, weight: .semibold)).lineLimit(1) }
+                DynamicIslandExpandedRegion(.trailing) { Text(en ? ctx.attributes.a : ctx.attributes.h).font(.system(size: 14, weight: .semibold)).lineLimit(1) }
+                DynamicIslandExpandedRegion(.center) { Text(en ? "\(ctx.state.hs) - \(ctx.state.ag)" : "\(ctx.state.ag) - \(ctx.state.hs)").font(.system(size: 26, weight: .heavy)) }
                 DynamicIslandExpandedRegion(.bottom) { clock(ctx.state).font(.system(size: 13, weight: .semibold)).foregroundStyle(LIVE) }
             } compactLeading: {
-                Text("\(ctx.state.ag)-\(ctx.state.hs)").font(.system(size: 14, weight: .heavy))
+                Text(en ? "\(ctx.state.hs)-\(ctx.state.ag)" : "\(ctx.state.ag)-\(ctx.state.hs)").font(.system(size: 14, weight: .heavy))
             } compactTrailing: {
                 clock(ctx.state).font(.system(size: 12, weight: .semibold)).foregroundStyle(LIVE).frame(maxWidth: 46)
             } minimal: {
-                Text("\(ctx.state.ag)-\(ctx.state.hs)").font(.system(size: 12, weight: .heavy))
+                Text(en ? "\(ctx.state.hs)-\(ctx.state.ag)" : "\(ctx.state.ag)-\(ctx.state.hs)").font(.system(size: 12, weight: .heavy))
             }
             .widgetURL(URL(string: "n90://m/\(ctx.attributes.slug)/\(ctx.attributes.id)"))
         }
@@ -208,12 +210,12 @@ private struct LockView: View {
             }
             HStack {
                 Text(a.h).font(.system(size: 16, weight: .bold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(s.hs) - \(s.ag)").font(.system(size: 30, weight: .heavy)).monospacedDigit().environment(\.layoutDirection, .rightToLeft)
+                Text("\(s.hs) - \(s.ag)").font(.system(size: 30, weight: .heavy)).monospacedDigit().environment(\.layoutDirection, (a.en ?? false) ? .leftToRight : .rightToLeft)
                 Text(a.a).font(.system(size: 16, weight: .bold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .trailing)
             }.foregroundStyle(.white)
         }
         .padding(16)
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, (a.en ?? false) ? .leftToRight : .rightToLeft)
     }
 }
 #endif

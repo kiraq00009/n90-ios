@@ -118,8 +118,8 @@ struct PitchCard: View {
                         .aspectRatio(0.66, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 10)
                         HStack(spacing: 14) {
-                            key("هدف") { Ball() }; key("إنذار") { CardDot(c: C.gold) }; key("طرد") { CardDot(c: C.live) }
-                            key("طلع بدقيقة") { Text("60↓").font(rx(10, .bold)).foregroundStyle(C.mute) }
+                            key(L("هدف", "Goal")) { Ball() }; key(L("إنذار", "Yellow")) { CardDot(c: C.gold) }; key(L("طرد", "Red")) { CardDot(c: C.live) }
+                            key(L("طلع بدقيقة", "Subbed off")) { Text("60↓").font(rx(10, .bold)).foregroundStyle(C.mute) }
                             Spacer()
                         }.padding(.horizontal, 14).padding(.vertical, 10)
                     } else {
@@ -137,7 +137,7 @@ struct PitchCard: View {
             }
             CardBox {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("البدلاء").font(rx(16, .heavy)).foregroundStyle(C.chalk).padding(.horizontal, 14).padding(.vertical, 10)
+                    Text(L("البدلاء", "Substitutes")).font(rx(16, .heavy)).foregroundStyle(C.chalk).padding(.horizontal, 14).padding(.vertical, 10)
                     ForEach([(m.h, d.home), (m.a, d.away)].indices, id: \.self) { k in
                         let s = k == 0 ? m.h : m.a
                         let sb = ((k == 0 ? d.home : d.away)?.players.filter { !$0.starter } ?? []).sorted { $0.subIn && !$1.subIn }
@@ -147,7 +147,7 @@ struct PitchCard: View {
                                 let inn = bad[p.id]?.first { $0.0 == "in" }
                                 HStack(spacing: 6) {
                                     Text(p.num).font(anton(14)).foregroundStyle(p.subIn ? C.chalk : C.dim).frame(width: 28, alignment: .leading)
-                                    Circle().fill(C.line).frame(width: 26, height: 26).overlay(PFace(id: p.id, name: p.name))
+                                    PIni(name: p.name, size: 26).overlay(PFace(id: p.id, name: p.name))
                                     Text(p.name).font(rx(13, p.subIn ? .semibold : .regular)).foregroundStyle(p.subIn ? C.chalk : C.dim).lineLimit(1)
                                     Spacer()
                                     ForEach(Array((bad[p.id] ?? []).filter { $0.0 != "in" && $0.0 != "out" }.enumerated()), id: \.offset) { _, b in pitchBadge(b.0, b.1) }

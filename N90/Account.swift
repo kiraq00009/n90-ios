@@ -20,7 +20,7 @@ let CARDS: [String: [Color]] = [
     "pc_holo": hx(0xC7F9FF, 0xF5C2FF, 0xFFF1B8, 0xC2FFD9), "pc_icon": hx(0xFFFFFF, 0xF8F1DE, 0xECDDB2, 0xD9C07A),
 ]
 let TIERC: [String: Color] = ["com": Color(hex: 0x8B95A5), "rar": Color(hex: 0x4FC3FF), "epi": Color(hex: 0xB07CFF), "leg": Color(hex: 0xF5C542)]
-let SLOTS: [(String, String)] = [("av", "الأطقم"), ("frame", "الإطارات"), ("badge", "الشارات"), ("clr", "لون الاسم"), ("deco", "الألقاب"), ("cv", "الأغلفة"), ("card", "البطاقات")]
+var SLOTS: [(String, String)] { [("av", L("الأطقم", "Kits")), ("frame", L("الإطارات", "Frames")), ("badge", L("الشارات", "Badges")), ("clr", L("لون الاسم", "Name colour")), ("deco", L("الألقاب", "Titles")), ("cv", L("الأغلفة", "Covers")), ("card", L("البطاقات", "Cards"))] }
 
 /* رسومات المتجر محوّلة لصور داخل التطبيق */
 struct ItemImage: View {
@@ -89,30 +89,35 @@ struct AccountView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                HStack { Text("حسابي").font(rx(26, .heavy)).foregroundStyle(C.chalk); Spacer() }.padding(.horizontal, 16).padding(.top, 10)
+                HStack { Text(L("حسابي", "Profile")).font(rx(26, .heavy)).foregroundStyle(C.chalk); Spacer() }.padding(.horizontal, 16).padding(.top, 10)
                 if acc.logged { profile } else { guest }
 
                 group {
-                    NavigationLink(value: Route.shop) { RowItem(icon: "tshirt.fill", tint: C.gold, title: "الخزانة والمتجر", sub: "أطقم، إطارات، شارات، ألوان الاسم") }
-                    NavigationLink(value: Route.rank) { RowItem(icon: "trophy.fill", tint: C.gold, title: "ترتيب المتوقّعين", sub: "مين أكثر واحد يصيب بالتوقّعات هالأسبوع") }
+                    NavigationLink(value: Route.shop) { RowItem(icon: "tshirt.fill", tint: C.gold, title: L("الخزانة والمتجر", "Locker & shop"), sub: L("أطقم، إطارات، شارات، ألوان الاسم", "Kits, frames, badges, name colours")) }
+                    NavigationLink(value: Route.rank) { RowItem(icon: "trophy.fill", tint: C.gold, title: L("ترتيب المتوقّعين", "Predictor rankings"), sub: L("مين أكثر واحد يصيب بالتوقّعات هالأسبوع", "Who's predicting best this week")) }
                     NavigationLink(value: Route.alerts) {
-                        RowItem(icon: "bell.badge.fill", tint: C.brand, title: "التنبيهات", sub: al.allowed ? "\(store.favs.count) فرق · \(al.plan.filter { !al.done($0.id) }.count) مباريات جاية" : "مطفّية — دوس حتى تفعّلها")
+                        RowItem(icon: "bell.badge.fill", tint: C.brand, title: L("التنبيهات", "Notifications"), sub: al.allowed ? L("\(store.favs.count) فرق · \(al.plan.filter { !al.done($0.id) }.count) مباريات جاية", "\(store.favs.count) teams · \(al.plan.filter { !al.done($0.id) }.count) upcoming matches") : L("مطفّية — دوس حتى تفعّلها", "Off — tap to turn on"))
                     }
-                    NavigationLink(value: Route.site("#/live")) { RowItem(icon: "play.tv.fill", tint: C.live, title: "البثّ المباشر", sub: "القنوات الرياضيّة") }
+                    NavigationLink(value: Route.site("#/live")) { RowItem(icon: "play.tv.fill", tint: C.live, title: L("البثّ المباشر", "Live TV"), sub: L("القنوات الرياضيّة", "Sports channels")) }
                 }
                 group {
-                    NavigationLink(value: Route.site("#/me")) { RowItem(icon: "safari.fill", tint: C.mute, title: "صفحتي بالموقع", sub: "التوقّعات والترتيب والملفّ الكامل") }
+                    Button { switchLang(!Lang.en) } label: {
+                        RowItem(icon: "globe", tint: C.chalk, title: "English / العربيّة", sub: L("اللغة: العربيّة", "Language: English"))
+                    }
+                }
+                group {
+                    NavigationLink(value: Route.site("#/me")) { RowItem(icon: "safari.fill", tint: C.mute, title: L("صفحتي بالموقع", "My page on the website"), sub: L("التوقّعات والترتيب والملفّ الكامل", "Predictions, rankings and full profile")) }
                     Button { if let u = URL(string: Net.SITE + "/90min/#/apps") { UIApplication.shared.open(u) } } label: {
-                        RowItem(icon: "square.and.arrow.down.fill", tint: C.mute, title: "حمّل آخر نسخة", sub: "إصدارك \(APPV)")
+                        RowItem(icon: "square.and.arrow.down.fill", tint: C.mute, title: L("حمّل آخر نسخة", "Get the latest version"), sub: L("إصدارك \(APPV)", "Your version \(APPV)"))
                     }
                 }
                 if acc.logged {
                     Button { bye = true } label: {
-                        Text("تسجيل الخروج").font(rx(15, .bold)).foregroundStyle(C.live).frame(maxWidth: .infinity).frame(height: 50)
+                        Text(L("تسجيل الخروج", "Sign out")).font(rx(15, .bold)).foregroundStyle(C.live).frame(maxWidth: .infinity).frame(height: 50)
                             .background(RoundedRectangle(cornerRadius: 14).fill(C.turf2)).overlay(RoundedRectangle(cornerRadius: 14).stroke(C.line))
                     }.buttonStyle(.plain).padding(.horizontal, 16)
                 }
-                Text("90 دقيقة \(APPV)").font(rx(12)).foregroundStyle(C.dim).padding(.top, 6)
+                Text(L("90 دقيقة \(APPV)", "90 Minutes \(APPV)")).font(rx(12)).foregroundStyle(C.dim).padding(.top, 6)
             }.padding(.bottom, 30)
         }
         .background(C.turf)
@@ -121,19 +126,19 @@ struct AccountView: View {
         .sheet(isPresented: $login) { LoginSheet().environmentObject(acc) }
         .onAppear { if nav.wantLogin { nav.wantLogin = false; login = true } }
         .onChange(of: nav.wantLogin) { v in if v { nav.wantLogin = false; login = true } }
-        .confirmationDialog("تطلع من حسابك؟", isPresented: $bye, titleVisibility: .visible) {
-            Button("اطلع", role: .destructive) { acc.logout() }
-            Button("لا", role: .cancel) {}
+        .confirmationDialog(L("تطلع من حسابك؟", "Sign out of your account?"), isPresented: $bye, titleVisibility: .visible) {
+            Button(L("اطلع", "Sign out"), role: .destructive) { acc.logout() }
+            Button(L("لا", "Cancel"), role: .cancel) {}
         }
     }
 
     private var guest: some View {
         VStack(spacing: 12) {
             Image(systemName: "person.crop.circle.fill").font(.system(size: 56)).foregroundStyle(C.turf3)
-            Text("حسابك بـ90 دقيقة").font(rx(22, .heavy)).foregroundStyle(C.chalk)
-            Text("ادخل حتى يفتحلك البثّ المباشر، وتوقّع وتربح عملات، وتلبس من الخزانة.").font(rx(14)).foregroundStyle(C.mute).multilineTextAlignment(.center)
-            Btn(title: "ادخل أو سوّي حساب") { login = true }.padding(.top, 4)
-            HStack(spacing: 6) { Coin(size: 16); Text("حساب جديد ياخذ \(acc.rewards["WELCOME"] ?? 100) عملة هديّة").font(rx(12, .semibold)).foregroundStyle(C.gold) }
+            Text(L("حسابك بـ90 دقيقة", "Your 90 Minutes account")).font(rx(22, .heavy)).foregroundStyle(C.chalk)
+            Text(L("ادخل حتى يفتحلك البثّ المباشر، وتوقّع وتربح عملات، وتلبس من الخزانة.", "Sign in to unlock Live TV, predict to win coins, and gear up from the locker.")).font(rx(14)).foregroundStyle(C.mute).multilineTextAlignment(.center)
+            Btn(title: L("ادخل أو سوّي حساب", "Sign in or create account")) { login = true }.padding(.top, 4)
+            HStack(spacing: 6) { Coin(size: 16); Text(L("حساب جديد ياخذ \(acc.rewards["WELCOME"] ?? 100) عملة هديّة", "New accounts get \(acc.rewards["WELCOME"] ?? 100) free coins")).font(rx(12, .semibold)).foregroundStyle(C.gold) }
         }
         .padding(20).frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 20).fill(C.turf2)).overlay(RoundedRectangle(cornerRadius: 20).stroke(C.line))
@@ -170,10 +175,10 @@ struct AccountView: View {
                 Spacer()
             }.padding(.horizontal, 16).padding(.top, 10)
             HStack(spacing: 0) {
-                stat("\(me?.preds ?? 0)", "توقّعات")
-                stat("\(me?.hit ?? 0)", "صابت")
-                stat("\(me?.exact ?? 0)", "بالضبط")
-                stat("\(me?.earned ?? 0)", "ربحت")
+                stat("\(me?.preds ?? 0)", L("توقّعات", "Predictions"))
+                stat("\(me?.hit ?? 0)", L("صابت", "Correct"))
+                stat("\(me?.exact ?? 0)", L("بالضبط", "Exact"))
+                stat("\(me?.earned ?? 0)", L("ربحت", "Earned"))
             }.padding(.vertical, 14)
         }
         .background(C.turf2).clipShape(RoundedRectangle(cornerRadius: 20)).overlay(RoundedRectangle(cornerRadius: 20).stroke(C.line))
@@ -202,7 +207,7 @@ struct RowItem: View {
                 Text(sub).font(rx(12)).foregroundStyle(C.mute).lineLimit(1)
             }
             Spacer()
-            Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).foregroundStyle(C.dim)
+            Image(systemName: Lang.en ? "chevron.right" : "chevron.left").font(.system(size: 13, weight: .semibold)).foregroundStyle(C.dim)
         }.padding(.horizontal, 14).padding(.vertical, 11).contentShape(Rectangle())
     }
 }
@@ -226,58 +231,58 @@ struct LoginSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    HStack(spacing: 6) { Text("90").font(anton(34)).foregroundStyle(C.brand); Text("دقيقة").font(rx(24, .heavy)).foregroundStyle(C.chalk) }.padding(.top, 8)
-                    Text(mode == "in" ? "ادخل لحسابك" : mode == "up" ? "حساب جديد" : "استعادة كلمة المرور").font(rx(20, .heavy)).foregroundStyle(C.chalk)
+                    HStack(spacing: 6) { Text("90").font(anton(34)).foregroundStyle(C.brand); Text(L("دقيقة", "Minutes")).font(rx(24, .heavy)).foregroundStyle(C.chalk) }.padding(.top, 8)
+                    Text(mode == "in" ? L("ادخل لحسابك", "Sign in") : mode == "up" ? L("حساب جديد", "Create account") : L("استعادة كلمة المرور", "Reset password")).font(rx(20, .heavy)).foregroundStyle(C.chalk)
                     if mode != "reset" && step == "form" {
-                        Picker("", selection: $mode) { Text("دخول").tag("in"); Text("حساب جديد").tag("up") }.pickerStyle(.segmented)
+                        Picker("", selection: $mode) { Text(L("دخول", "Sign in")).tag("in"); Text(L("حساب جديد", "Sign up")).tag("up") }.pickerStyle(.segmented)
                     }
                     if step == "form" { form } else { codeForm }
                     if let err { Text(err).font(rx(13, .semibold)).foregroundStyle(C.live).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
                 }.padding(20)
             }
             .background(C.turf.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("سدّ") { dismiss() }.foregroundStyle(C.mute) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("سدّ", "Close")) { dismiss() }.foregroundStyle(C.mute) } }
             .onChange(of: mode) { _ in err = nil; step = "form" }
             .task { mailOn = await acc.emailOn() }
         }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, Lang.dir)
         .preferredColorScheme(.dark)
     }
 
     @ViewBuilder private var form: some View {
         if mode == "in" {
-            Field(title: "الاسم أو الإيميل", text: $user, kind: .username)
-            Field(title: "كلمة المرور", text: $pw, kind: .password)
-            Btn(title: "ادخل", busy: busy) { go { try await acc.login(user.trimmingCharacters(in: .whitespaces), pw); dismiss() } }
-            Button("نسيت كلمة المرور؟") { mode = "reset" }.font(rx(13, .semibold)).foregroundStyle(C.mute)
+            Field(title: L("الاسم أو الإيميل", "Username or email"), text: $user, kind: .username)
+            Field(title: L("كلمة المرور", "Password"), text: $pw, kind: .password)
+            Btn(title: L("ادخل", "Sign in"), busy: busy) { go { try await acc.login(user.trimmingCharacters(in: .whitespaces), pw); dismiss() } }
+            Button(L("نسيت كلمة المرور؟", "Forgot password?")) { mode = "reset" }.font(rx(13, .semibold)).foregroundStyle(C.mute)
         } else if mode == "up" {
-            if !mailOn { Text("التسجيل الجديد متوقّف هسّه، جرّب بعدين.").font(rx(13)).foregroundStyle(C.mute) }
-            Field(title: "اسمك (يطلع للناس)", text: $user, kind: .username)
-            Field(title: "الإيميل", text: $email, kind: .email)
-            Field(title: "كلمة المرور (6 أحرف أو أكثر)", text: $pw, kind: .newPassword)
-            Btn(title: "أرسل رمز التأكيد", busy: busy) { send("signup") }
-            Text("نرسلك رمز على الإيميل حتى نتأكّد إنّه إلك. وإذا نسيت كلمة المرور، تستعيدها بيه.").font(rx(12)).foregroundStyle(C.dim).multilineTextAlignment(.center)
+            if !mailOn { Text(L("التسجيل الجديد متوقّف هسّه، جرّب بعدين.", "Sign-ups are paused right now. Try again later.")).font(rx(13)).foregroundStyle(C.mute) }
+            Field(title: L("اسمك (يطلع للناس)", "Display name (public)"), text: $user, kind: .username)
+            Field(title: L("الإيميل", "Email"), text: $email, kind: .email)
+            Field(title: L("كلمة المرور (6 أحرف أو أكثر)", "Password (6+ characters)"), text: $pw, kind: .newPassword)
+            Btn(title: L("أرسل رمز التأكيد", "Send verification code"), busy: busy) { send("signup") }
+            Text(L("نرسلك رمز على الإيميل حتى نتأكّد إنّه إلك. وإذا نسيت كلمة المرور، تستعيدها بيه.", "We'll email you a code to confirm it's yours. If you forget your password, you can reset it with this email.")).font(rx(12)).foregroundStyle(C.dim).multilineTextAlignment(.center)
         } else {
-            Field(title: "إيميل حسابك", text: $email, kind: .email)
-            Field(title: "كلمة مرور جديدة", text: $pw, kind: .newPassword)
-            Btn(title: "أرسل رمز الاستعادة", busy: busy) { send("reset") }
-            Button("رجوع للدخول") { mode = "in" }.font(rx(13, .semibold)).foregroundStyle(C.mute)
+            Field(title: L("إيميل حسابك", "Your account email"), text: $email, kind: .email)
+            Field(title: L("كلمة مرور جديدة", "New password"), text: $pw, kind: .newPassword)
+            Btn(title: L("أرسل رمز الاستعادة", "Send reset code"), busy: busy) { send("reset") }
+            Button(L("رجوع للدخول", "Back to sign in")) { mode = "in" }.font(rx(13, .semibold)).foregroundStyle(C.mute)
         }
     }
 
     @ViewBuilder private var codeForm: some View {
-        Text("دزّينا رمز على \(email). اكتبه هنا (شوف الـSpam إذا ما لكيته).").font(rx(14)).foregroundStyle(C.mute).multilineTextAlignment(.center)
-        Field(title: "الرمز", text: $code, kind: .code)
-        Btn(title: mode == "up" ? "أكّد وسوّي الحساب" : "أكّد وغيّر كلمة المرور", busy: busy) {
+        Text(L("دزّينا رمز على \(email). اكتبه هنا (شوف الـSpam إذا ما لكيته).", "We sent a code to \(email). Enter it here (check Spam if you can't find it).")).font(rx(14)).foregroundStyle(C.mute).multilineTextAlignment(.center)
+        Field(title: L("الرمز", "Code"), text: $code, kind: .code)
+        Btn(title: mode == "up" ? L("أكّد وسوّي الحساب", "Confirm & create account") : L("أكّد وغيّر كلمة المرور", "Confirm & change password"), busy: busy) {
             go {
                 if mode == "up" { try await acc.signup(user.trimmingCharacters(in: .whitespaces), email.trimmingCharacters(in: .whitespaces), pw, code.trimmingCharacters(in: .whitespaces)) }
                 else { try await acc.reset(email.trimmingCharacters(in: .whitespaces), code.trimmingCharacters(in: .whitespaces), pw) }
                 dismiss()
             }
         }
-        Button(wait > 0 ? "اطلب رمز جديد بعد \(wait)ث" : "اطلب رمز جديد") { send(mode == "up" ? "signup" : "reset") }
+        Button(wait > 0 ? L("اطلب رمز جديد بعد \(wait)ث", "Resend code in \(wait)s") : L("اطلب رمز جديد", "Resend code")) { send(mode == "up" ? "signup" : "reset") }
             .font(rx(13, .semibold)).foregroundStyle(wait > 0 ? C.dim : C.mute).disabled(wait > 0)
-        Button("غيّر الإيميل") { step = "form" }.font(rx(13)).foregroundStyle(C.dim)
+        Button(L("غيّر الإيميل", "Change email")) { step = "form" }.font(rx(13)).foregroundStyle(C.dim)
     }
 
     private func send(_ purpose: String) {
@@ -350,7 +355,7 @@ struct ShopView: View {
                 HStack(spacing: 14) {
                     Avatar(me: me, size: 58)
                     VStack(alignment: .leading, spacing: 4) {
-                        NameText(text: me?.name ?? "اسمك", clr: me?.eq["clr"], size: 18)
+                        NameText(text: me?.name ?? L("اسمك", "Your name"), clr: me?.eq["clr"], size: 18)
                         HStack(spacing: 6) { Coin(size: 16); Text("\(me?.coins ?? 0)").font(anton(17)).foregroundStyle(C.gold) }
                     }
                     Spacer()
@@ -358,9 +363,9 @@ struct ShopView: View {
 
                 if !acc.logged {
                     VStack(spacing: 8) {
-                        Text("ادخل حتى تشتري وتلبس").font(rx(15, .bold)).foregroundStyle(C.chalk)
-                        Text("كلّ حساب جديد ياخذ \(acc.rewards["WELCOME"] ?? 100) عملة هديّة.").font(rx(13)).foregroundStyle(C.mute)
-                        Btn(title: "ادخل أو سوّي حساب") { login = true }
+                        Text(L("ادخل حتى تشتري وتلبس", "Sign in to buy and wear items")).font(rx(15, .bold)).foregroundStyle(C.chalk)
+                        Text(L("كلّ حساب جديد ياخذ \(acc.rewards["WELCOME"] ?? 100) عملة هديّة.", "Every new account gets \(acc.rewards["WELCOME"] ?? 100) free coins.")).font(rx(13)).foregroundStyle(C.mute)
+                        Btn(title: L("ادخل أو سوّي حساب", "Sign in or create account")) { login = true }
                     }.padding(16).background(RoundedRectangle(cornerRadius: 16).fill(C.brand.opacity(0.1))).padding(.horizontal, 16)
                 }
 
@@ -379,17 +384,17 @@ struct ShopView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("شلون تربح عملات").font(rx(18, .heavy)).foregroundStyle(C.chalk)
-                    earn("توقّعت الفائز", acc.rewards["HIT"] ?? 10)
-                    earn("توقّعت النتيجة بالضبط", acc.rewards["EXACT"] ?? 30)
-                    earn("حساب جديد", acc.rewards["WELCOME"] ?? 100)
-                    Text("التوقّع من صفحة أيّ مباراة بالموقع قبل ما تبدي.").font(rx(12)).foregroundStyle(C.dim)
+                    Text(L("شلون تربح عملات", "How to earn coins")).font(rx(18, .heavy)).foregroundStyle(C.chalk)
+                    earn(L("توقّعت الفائز", "Predicted the winner"), acc.rewards["HIT"] ?? 10)
+                    earn(L("توقّعت النتيجة بالضبط", "Predicted the exact score"), acc.rewards["EXACT"] ?? 30)
+                    earn(L("حساب جديد", "New account"), acc.rewards["WELCOME"] ?? 100)
+                    Text(L("التوقّع من صفحة أيّ مباراة بالموقع قبل ما تبدي.", "Predict from any match page before kick-off.")).font(rx(12)).foregroundStyle(C.dim)
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 16).fill(C.turf2)).overlay(RoundedRectangle(cornerRadius: 16).stroke(C.line)).padding(.horizontal, 16)
             }.padding(.vertical, 12)
         }
         .background(C.turf)
-        .navigationTitle("الخزانة").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(L("الخزانة", "Locker")).navigationBarTitleDisplayMode(.inline)
         .task { await acc.loadCat(); if acc.logged { _ = try? await acc.refresh() } }
         .sheet(item: $pick) { it in ItemSheet(it: it, login: { pick = nil; login = true }).environmentObject(acc).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $login) { LoginSheet().environmentObject(acc) }
@@ -412,7 +417,7 @@ struct ItemPreview: View {
             case "cv": ItemImage(id: it.id, fill: true)
             case "frame":
                 Avatar(me: framed(me, it.id), size: big ? 110 : 64)
-            case "clr": NameText(text: me?.name ?? "اسمك", clr: it.id, size: big ? 30 : 20).padding(8)
+            case "clr": NameText(text: me?.name ?? L("اسمك", "Your name"), clr: it.id, size: big ? 30 : 20).padding(8)
             case "deco":
                 Text(it.v.isEmpty ? it.n : it.v).font(rx(big ? 18 : 14, .bold)).foregroundStyle(tc)
                     .padding(.horizontal, 12).padding(.vertical, 6).overlay(Capsule().stroke(tc.opacity(0.6)))
@@ -441,8 +446,8 @@ struct ItemCard: View {
             ItemPreview(it: it, me: me).frame(height: it.slot == "cv" ? 90 : 130).clipShape(RoundedRectangle(cornerRadius: 12))
             Text(it.n).font(rx(14, .bold)).foregroundStyle(C.chalk).lineLimit(1)
             HStack(spacing: 4) {
-                if on { Text("لابسه").font(rx(12, .bold)).foregroundStyle(C.brand) }
-                else if own { Text("عندك").font(rx(12, .bold)).foregroundStyle(C.win) }
+                if on { Text(L("لابسه", "Equipped")).font(rx(12, .bold)).foregroundStyle(C.brand) }
+                else if own { Text(L("عندك", "Owned")).font(rx(12, .bold)).foregroundStyle(C.win) }
                 else { Coin(size: 13); Text("\(it.p)").font(rx(13, .bold)).foregroundStyle(C.gold) }
             }
         }
@@ -471,16 +476,16 @@ struct ItemSheet: View {
             }
             Text(SLOTS.first { $0.0 == it.slot }?.1 ?? "").font(rx(13)).foregroundStyle(C.mute).frame(maxWidth: .infinity, alignment: .leading)
             if let msg { Text(msg).font(rx(13, .semibold)).foregroundStyle(C.live) }
-            if !acc.logged { Btn(title: "ادخل حتى تشتريه", tap: login) }
-            else if on { Btn(title: "شيله", primary: false, busy: busy) { run { try await acc.equip(it.slot, "") } } }
-            else if own { Btn(title: "لبّسه", busy: busy) { run { try await acc.equip(it.slot, it.id) } } }
-            else if (me?.coins ?? 0) < it.p { Btn(title: "تحتاج \(it.p - (me?.coins ?? 0)) عملة بعد", primary: false) {} }
-            else { Btn(title: "اشتريه بـ\(it.p) عملة", busy: busy) { run { try await acc.buy(it.id) } } }
+            if !acc.logged { Btn(title: L("ادخل حتى تشتريه", "Sign in to buy"), tap: login) }
+            else if on { Btn(title: L("شيله", "Unequip"), primary: false, busy: busy) { run { try await acc.equip(it.slot, "") } } }
+            else if own { Btn(title: L("لبّسه", "Equip"), busy: busy) { run { try await acc.equip(it.slot, it.id) } } }
+            else if (me?.coins ?? 0) < it.p { Btn(title: L("تحتاج \(it.p - (me?.coins ?? 0)) عملة بعد", "You need \(it.p - (me?.coins ?? 0)) more coins"), primary: false) {} }
+            else { Btn(title: L("اشتريه بـ\(it.p) عملة", "Buy for \(it.p) coins"), busy: busy) { run { try await acc.buy(it.id) } } }
             Spacer(minLength: 0)
         }
         .padding(20)
         .background(C.turf.ignoresSafeArea())
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, Lang.dir)
         .preferredColorScheme(.dark)
     }
     private func run(_ f: @escaping () async throws -> Void) {

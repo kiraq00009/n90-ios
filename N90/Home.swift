@@ -14,10 +14,13 @@ private func featScore(_ m: Match, _ favs: Set<String>) -> Double {
 }
 func pickFeatured(_ evs: [Match], favs: Set<String>) -> Match? { evs.max { featScore($0, favs) < featScore($1, favs) } }
 
-private let WD = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
+private let WD_AR = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
+private let WD_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+private var WD: [String] { Lang.en ? WD_EN : WD_AR }
 private func ago(_ t: Date?) -> String {
     guard let t else { return "" }
     let s = Int(Date().timeIntervalSince(t))
+    if Lang.en { return s < 45 ? "just now" : s < 3600 ? "\(s / 60)m ago" : "\(s / 3600)h ago" }
     return s < 45 ? "قبل لحظات" : s < 3600 ? "قبل \(s / 60) د" : "قبل \(s / 3600) س"
 }
 func hm24(_ d: Date) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH:mm"; return f.string(from: d) }
@@ -62,15 +65,16 @@ struct MatchesView: View {
                 if list == nil && !err {
                     ForEach(0..<5, id: \.self) { i in Skel(h: i == 0 ? 260 : 64).padding(.horizontal, 16).padding(.vertical, 6) }
                 } else if err {
-                    EmptyBox(title: "ما كدرنا نجيب المباريات", body_: "تأكّد من النت وجرّب مرّة ثانية.", action: "جرّب مرّة ثانية") { tick += 1 }
+                    EmptyBox(title: L("ما كدرنا نجيب المباريات", "Couldn't load matches"), body_: L("تأكّد من النت وجرّب مرّة ثانية.", "Check your connection and try again."), action: L("جرّب مرّة ثانية", "Try again")) { tick += 1 }
                 } else {
                     if filter == "all" && lf == "all", let feat {
                         Spotlight(m: feat, off: off) { nav.tab = "live" }.padding(.horizontal, 12).padding(.vertical, 6)
                         Bento(evs: all, off: off, mine: mineN) { filter = $0 }.padding(.horizontal, 12).padding(.vertical, 6)
                     }
                     if groups.isEmpty {
-                        EmptyBox(title: filter == "live" ? "ماكو مباريات مباشرة هسّه" : filter == "mine" ? "ما عندك متابعات هاليوم" : "ماكو مباريات بهاليوم",
-                                 body_: filter == "mine" && store.favs.isEmpty ? "افتح أيّ مباراة ودوس «تابِع» جنب الفريق حتى يصير من فرقك." : "")
+                        let et: String = filter == "live" ? L("ماكو مباريات مباشرة هسّه", "No live matches right now") : filter == "mine" ? L("ما عندك متابعات هاليوم", "Nothing you follow on this day") : L("ماكو مباريات بهاليوم", "No matches on this day")
+                        let eb: String = filter == "mine" && store.favs.isEmpty ? L("افتح أيّ مباراة ودوس «تابِع» جنب الفريق حتى يصير من فرقك.", "Open any match and tap “Follow” next to a team to add it to your teams.") : ""
+                        EmptyBox(title: et, body_: eb)
                     }
                     ForEach(groups, id: \.key) { slug, ms in group(slug, ms) }
                 }
@@ -108,7 +112,7 @@ struct MatchesView: View {
                         HStack(spacing: 6) { Coin(size: 16); Text("\(me.coins)").font(anton(16)).foregroundStyle(C.gold) }
                             .padding(.horizontal, 12).padding(.vertical, 7).background(Capsule().fill(C.turf2)).overlay(Capsule().stroke(C.line, lineWidth: 1))
                     } else {
-                        Text("ادخل").font(rx(13, .bold)).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(C.brand))
+                        Text(L("ادخل", "Sign in")).font(rx(13, .bold)).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(C.brand))
                     }
                 }.buttonStyle(.plain)
             }.padding(.horizontal, 16).padding(.vertical, 10)
@@ -118,13 +122,14 @@ struct MatchesView: View {
 
     private var titleBlock: some View {
         let d = dayStart(off)
+        let title: String = off == 0 ? L("مباريات اليوم", "Today's matches") : off == 1 ? L("مباريات باچر", "Tomorrow's matches") : off == -1 ? L("مباريات أمس", "Yesterday's matches") : L("مباريات \(dayLong(d))", "Matches · \(dayLong(d))")
         return VStack(alignment: .leading, spacing: 2) {
-            Text(off == 0 ? "مباريات اليوم" : off == 1 ? "مباريات باچر" : off == -1 ? "مباريات أمس" : "مباريات " + dayLong(d))
+            Text(title)
                 .font(rx(28, .heavy)).foregroundStyle(C.chalk)
-            Text("\(dayLong(d))، بتوقيت جهازك").font(rx(13)).foregroundStyle(C.mute)
+            Text(L("\(dayLong(d))، بتوقيت جهازك", "\(dayLong(d)) · your local time")).font(rx(13)).foregroundStyle(C.mute)
             HStack {
                 TimelineView(.periodic(from: .now, by: 20)) { _ in
-                    Text(okAt == nil ? "يحدّث…" : "المصدر ESPN، حُدِّث \(ago(okAt))").font(rx(12)).foregroundStyle(C.dim)
+                    Text(okAt == nil ? L("يحدّث…", "Updating…") : L("المصدر ESPN، حُدِّث \(ago(okAt))", "Source: ESPN · updated \(ago(okAt))")).font(rx(12)).foregroundStyle(C.dim)
                 }
                 Spacer()
                 Button { tick += 1 } label: { Image(systemName: "arrow.clockwise").font(.system(size: 13)).foregroundStyle(C.dim).padding(6) }.buttonStyle(.plain)
@@ -140,7 +145,7 @@ struct MatchesView: View {
                     let date = dayStart(d)
                     Button { off = d; lf = "all" } label: {
                         VStack(spacing: 0) {
-                            Text(d == 0 ? "اليوم" : d == -1 ? "أمس" : d == 1 ? "باچر" : WD[Calendar.current.component(.weekday, from: date) - 1])
+                            Text(d == 0 || d == -1 || d == 1 ? dayLabel(d) : WD[Calendar.current.component(.weekday, from: date) - 1])
                                 .font(rx(12, .semibold)).foregroundStyle(on ? C.turf : C.mute).lineLimit(1)
                             Text("\(Calendar.current.component(.day, from: date))").font(anton(24)).foregroundStyle(on ? C.turf : C.chalk)
                         }.frame(width: 66).padding(.vertical, 9)
@@ -153,7 +158,7 @@ struct MatchesView: View {
 
     private func segment(all: Int, live: Int, mine: Int) -> some View {
         HStack(spacing: 0) {
-            ForEach([("all", "الكلّ", all), ("live", "مباشر", live), ("mine", "متابعاتي", mine)], id: \.0) { item in
+            ForEach([("all", L("الكلّ", "All"), all), ("live", L("مباشر", "Live"), live), ("mine", L("متابعاتي", "Following"), mine)], id: \.0) { item in
                 let on = filter == item.0
                 Button { filter = item.0 } label: {
                     HStack(spacing: 6) {
@@ -170,7 +175,7 @@ struct MatchesView: View {
     private func leagueChips(_ lgCount: [(String, Int)]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                LgChip(name: "كلّ البطولات", logo: "", n: nil, on: lf == "all") { lf = "all" }
+                LgChip(name: L("كلّ البطولات", "All competitions"), logo: "", n: nil, on: lf == "all") { lf = "all" }
                 ForEach(lgCount, id: \.0) { item in
                     LgChip(name: LNAME[item.0] ?? item.0, logo: LLOGO[item.0] ?? "", n: item.1, on: lf == item.0) { lf = lf == item.0 ? "all" : item.0 }
                 }
@@ -193,7 +198,7 @@ struct MatchesView: View {
                     NavigationLink(value: Route.match(m.slug, m.id, m)) {
                         MatchRow(m: m, bell: store.reminds.contains(m.id), mine: store.favs.contains(m.h.id) || store.favs.contains(m.a.id)) {
                             let on = store.toggleRemind(m)
-                            show(on ? "تابعناها: راح يوصلك تنبيه قبل البداية وبكلّ هدف" : "ألغينا متابعة المباراة")
+                            show(on ? L("تابعناها: راح يوصلك تنبيه قبل البداية وبكلّ هدف", "Following: you'll get alerts before kick-off and for every goal") : L("ألغينا متابعة المباراة", "Match unfollowed"))
                         }
                     }.buttonStyle(.plain)
                 }
@@ -236,14 +241,14 @@ private struct Ticker: View {
     @State private var go = false
     var body: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 6) { LiveDot(color: .white); Text("مباشر").font(rx(13, .heavy)).foregroundStyle(.white) }
+            HStack(spacing: 6) { LiveDot(color: .white); Text(L("مباشر", "LIVE")).font(rx(13, .heavy)).foregroundStyle(.white) }
                 .padding(.horizontal, 12).frame(maxHeight: .infinity).background(C.brand)
             GeometryReader { g in
                 HStack(spacing: 0) { items; items }
                     .fixedSize()
                     .background(GeometryReader { x in Color.clear.onAppear { w = x.size.width / 2 } })
-                    .offset(x: go ? w : 0)
-                    .frame(width: g.size.width, alignment: .trailing)
+                    .offset(x: go ? (Lang.en ? -w : w) : 0)
+                    .frame(width: g.size.width, alignment: Lang.en ? .leading : .trailing)
                     .onAppear {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                             withAnimation(.linear(duration: Double(max(w, 200)) / 34).repeatForever(autoreverses: false)) { go = true }
@@ -282,7 +287,7 @@ private struct Spotlight: View {
         let soon = m.state == "pre" && m.date.timeIntervalSinceNow < 1800
         return VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Text(off < 0 ? "كانت الأبرز" : off > 0 ? "الأبرز بهذا اليوم" : "الأبرز اليوم").font(rx(12, .heavy)).foregroundStyle(C.brand)
+                Text(off < 0 ? L("كانت الأبرز", "Match of the day") : off > 0 ? L("الأبرز بهذا اليوم", "Top match") : L("الأبرز اليوم", "Today's top match")).font(rx(12, .heavy)).foregroundStyle(C.brand)
                     .padding(.horizontal, 12).padding(.vertical, 5).background(Capsule().fill(Color.white))
                 Spacer()
                 Logo(url: LLOGO[m.slug] ?? "", size: 18)
@@ -295,14 +300,14 @@ private struct Spotlight: View {
             }.padding(.top, 16)
             NavigationLink(value: Route.match(m.slug, m.id, m)) {
                 HStack(spacing: 12) {
-                    Text("تفاصيل المباراة").font(rx(15, .heavy)).foregroundStyle(C.turf)
-                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.white)
+                    Text(L("تفاصيل المباراة", "Match details")).font(rx(15, .heavy)).foregroundStyle(C.turf)
+                    Image(systemName: Lang.en ? "chevron.right" : "chevron.left").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.white)
                         .frame(width: 30, height: 30).background(Circle().fill(C.brand))
                 }.padding(.leading, 22).padding(.trailing, 6).padding(.vertical, 6).background(Capsule().fill(Color.white))
             }.buttonStyle(.plain).padding(.top, 18)
             if m.state == "in" || soon {
                 Button(action: watch) {
-                    HStack(spacing: 6) { Image(systemName: "play.fill").font(.system(size: 13)); Text("شاهد البثّ").font(rx(14, .bold)) }
+                    HStack(spacing: 6) { Image(systemName: "play.fill").font(.system(size: 13)); Text(L("شاهد البثّ", "Watch live")).font(rx(14, .bold)) }
                         .foregroundStyle(Color.white).padding(.horizontal, 22).padding(.vertical, 9)
                         .overlay(Capsule().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
                 }.buttonStyle(.plain).padding(.top, 10)
@@ -312,7 +317,7 @@ private struct Spotlight: View {
         .background(
             ZStack {
                 LinearGradient(stops: [.init(color: hc, location: 0), .init(color: hc, location: 0.5), .init(color: ac, location: 0.5), .init(color: ac, location: 1)],
-                               startPoint: UnitPoint(x: 1, y: 0), endPoint: UnitPoint(x: 0, y: 1))
+                               startPoint: UnitPoint(x: Lang.en ? 0 : 1, y: 0), endPoint: UnitPoint(x: Lang.en ? 1 : 0, y: 1))
                 Color.black.opacity(0.38)
                 VStack(alignment: .leading, spacing: -14) {
                     Text(m.a.en.uppercased()).font(anton(64)).foregroundStyle(Color.white.opacity(0.07)).lineLimit(1).fixedSize()
@@ -351,10 +356,10 @@ private struct Spotlight: View {
     }
     private func countdown(_ d: Date) -> String {
         let ms = d.timeIntervalSinceNow
-        if ms <= 0 { return "تبدأ هسّه" }
+        if ms <= 0 { return L("تبدأ هسّه", "Starting now") }
         if ms > 86400 { return dayLong(d) }
         let h = Int(ms) / 3600, mi = Int(ms) % 3600 / 60
-        return h > 0 ? "تبدأ بعد \(h) س و\(mi) د" : "تبدأ بعد \(mi) دقيقة"
+        return h > 0 ? L("تبدأ بعد \(h) س و\(mi) د", "Starts in \(h)h \(mi)m") : L("تبدأ بعد \(mi) دقيقة", "Starts in \(mi) min")
     }
 }
 
@@ -365,15 +370,17 @@ private struct Bento: View {
         let live = evs.filter { $0.state == "in" }.count
         let goals = evs.filter { $0.state != "pre" }.reduce(0) { $0 + (Int($1.h.score) ?? 0) + (Int($1.a.score) ?? 0) }
         let day = off == 0 ? "اليوم" : off == -1 ? "أمس" : off == 1 ? "باچر" : "هذا اليوم"
+        let dayEn = off == 0 ? "today" : off == -1 ? "yesterday" : off == 1 ? "tomorrow" : "on this day"
+        let liveTxt: String = live > 0 ? L("\(live) \(live == 1 ? "مباراة تنلعب" : "مباريات تنلعب") هسّه", "\(live) \(live == 1 ? "match" : "matches") live now") : L("ماكو مباراة تنلعب هسّه", "No matches live now")
         let nx = evs.filter { $0.state == "pre" && $0.date > Date() }.min { $0.date < $1.date }
         return VStack(spacing: 8) {
             Button { setFilter("all") } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("مباريات \(day)").font(rx(15, .heavy)).foregroundStyle(C.chalk)
+                        Text(L("مباريات \(day)", "Matches \(dayEn)")).font(rx(15, .heavy)).foregroundStyle(C.chalk)
                         HStack(spacing: 5) {
                             if live > 0 { LiveDot() }
-                            Text(live > 0 ? "\(live) \(live == 1 ? "مباراة تنلعب" : "مباريات تنلعب") هسّه" : "ماكو مباراة تنلعب هسّه").font(rx(12, .medium)).foregroundStyle(C.mute)
+                            Text(liveTxt).font(rx(12, .medium)).foregroundStyle(C.mute)
                         }
                     }
                     Spacer()
@@ -383,22 +390,22 @@ private struct Bento: View {
             HStack(spacing: 8) {
                 Button { setFilter("all") } label: {
                     VStack(alignment: .leading) {
-                        Text("أهداف \(day)").font(rx(13, .bold)).foregroundStyle(C.mute)
+                        Text(L("أهداف \(day)", "Goals \(dayEn)")).font(rx(13, .bold)).foregroundStyle(C.mute)
                         Text("\(goals)").font(anton(40)).foregroundStyle(C.chalk)
                     }.modifier(TileBg())
                 }.buttonStyle(.plain)
                 Button { setFilter("mine") } label: {
                     VStack(alignment: .leading) {
-                        Text("فرقك ومتابعاتك").font(rx(13, .bold)).foregroundStyle(C.mute)
+                        Text(L("فرقك ومتابعاتك", "Your teams & follows")).font(rx(13, .bold)).foregroundStyle(C.mute)
                         Text("\(mine)").font(anton(40)).foregroundStyle(C.chalk)
-                        if mine == 0 { Text("ضيف فريقك").font(rx(11, .medium)).foregroundStyle(C.dim) }
+                        if mine == 0 { Text(L("ضيف فريقك", "Add your team")).font(rx(11, .medium)).foregroundStyle(C.dim) }
                     }.modifier(TileBg())
                 }.buttonStyle(.plain)
             }
             if let nx {
                 NavigationLink(value: Route.match(nx.slug, nx.id, nx)) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("المباراة الجاية").font(rx(13, .bold)).foregroundStyle(C.mute)
+                        Text(L("المباراة الجاية", "Next match")).font(rx(13, .bold)).foregroundStyle(C.mute)
                         HStack(spacing: 8) {
                             Logo(url: nx.h.logo, size: 26)
                             Text(nx.h.name).font(rx(14, .bold)).foregroundStyle(C.chalk).lineLimit(1)
@@ -434,14 +441,14 @@ struct MatchRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 if cls == "pre" {
                     Text(hm24(m.date)).font(anton(17)).foregroundStyle(C.chalk)
-                    Text("لم تبدأ").font(rx(10, .medium)).foregroundStyle(C.dim)
+                    Text(L("لم تبدأ", "Upcoming")).font(rx(10, .medium)).foregroundStyle(C.dim)
                 } else if cls == "live" {
                     Text(txt).font(rx(13, .heavy)).foregroundStyle(C.live).lineLimit(1)
-                    if !m.sname.contains("HALFTIME") { Text("مباشرة").font(rx(10, .semibold)).foregroundStyle(C.live) }
+                    if !m.sname.contains("HALFTIME") { Text(L("مباشرة", "Live")).font(rx(10, .semibold)).foregroundStyle(C.live) }
                 } else if cls == "off" {
                     Text(txt).font(rx(12, .semibold)).foregroundStyle(C.dim)
                 } else {
-                    Text(txt.contains("الإضافيّ") ? "انتهت\nبعد الإضافيّ" : "انتهت").font(rx(11, .semibold)).foregroundStyle(C.dim)
+                    Text(isAET(m) ? L("انتهت\nبعد الإضافيّ", "AET") : L("انتهت", "FT")).font(rx(11, .semibold)).foregroundStyle(C.dim)
                 }
             }.frame(width: 58, alignment: .leading).padding(.leading, 8)
             HStack(spacing: 6) {

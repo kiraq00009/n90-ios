@@ -34,7 +34,16 @@ final class Acc: ObservableObject {
     }
     private func drop() { token = ""; me = nil; ud.removeObject(forKey: "acc_tok") }
 
-    private static let ERR: [String: String] = [
+    private static var ERR: [String: String] { Lang.en ? ERR_EN : ERR_AR }
+    private static let ERR_EN: [String: String] = [
+        "bad_email": "Enter a valid email.", "short_name": "Name must be at least 3 characters.", "taken": "That name is taken, try another.",
+        "email_taken": "This email already has an account. Sign in, or reset your password if you forgot it.", "too_many": "Too many attempts. Try again in 15 minutes.",
+        "wait": "Wait a minute before requesting a new code.", "mail_off": "Email isn't available right now.", "no_email": "No account uses this email. Check it, or create a new account.",
+        "mail_fail": "Couldn't send the email right now. Try again in a minute.", "bad_code": "Wrong code, check it and try again.", "expired": "The code expired. Request a new one.",
+        "device_limit": "Too many accounts created from this device.", "bad_login": "Wrong username or password.", "banned": "This account is suspended.",
+        "weak_pw": "Password must be at least 6 characters.",
+    ]
+    private static let ERR_AR: [String: String] = [
         "bad_email": "اكتب إيميل صحيح.", "short_name": "الاسم لازم يكون 3 أحرف أو أكثر.", "taken": "هذا الاسم مأخوذ، جرّب غيره.",
         "email_taken": "هذا الإيميل عنده حساب. ادخل بيه، وإذا ناسي كلمة المرور استعدها.", "too_many": "محاولات هواية. جرّب بعد ربع ساعة.",
         "wait": "استنّى دقيقة قبل ما تطلب رمز جديد.", "mail_off": "الإيميل مو مفعّل هسّه.", "no_email": "هذا الإيميل ما عنده حساب عدنا. تأكّد منه، أو سوّي حساب جديد.",
@@ -44,7 +53,7 @@ final class Acc: ObservableObject {
     ]
 
     private func call(_ path: String, _ body: [String: Any]? = nil, auth: Bool = false) async throws -> J {
-        guard let url = URL(string: Net.SITE + path) else { throw AccErr(msg: "صار خطأ.") }
+        guard let url = URL(string: Net.SITE + path) else { throw AccErr(msg: L("صار خطأ.", "Something went wrong.")) }
         var r = URLRequest(url: url, timeoutInterval: 20)
         r.setValue("N90-iOS/" + APPV, forHTTPHeaderField: "User-Agent")
         if auth { r.setValue(token, forHTTPHeaderField: "x-dw-t") }
@@ -53,14 +62,14 @@ final class Acc: ObservableObject {
             r.httpBody = try? JSONSerialization.data(withJSONObject: body)
         }
         let data: Data, resp: URLResponse
-        do { (data, resp) = try await URLSession.shared.data(for: r) } catch { throw AccErr(msg: "ما كو اتّصال. تأكّد من النت وجرّب مرّة ثانية.") }
+        do { (data, resp) = try await URLSession.shared.data(for: r) } catch { throw AccErr(msg: L("ما كو اتّصال. تأكّد من النت وجرّب مرّة ثانية.", "No connection. Check your internet and try again.")) }
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         let j = (try? JSONSerialization.jsonObject(with: data)) as? J ?? [:]
-        if code == 401 && auth { drop(); throw AccErr(msg: "انتهت جلستك، ادخل مرّة ثانية.", code: 401) }
+        if code == 401 && auth { drop(); throw AccErr(msg: L("انتهت جلستك، ادخل مرّة ثانية.", "Your session expired. Please sign in again."), code: 401) }
         let okFalse = (j["ok"] as? Bool) == false
         if !(200...299).contains(code) || j["error"] != nil || okFalse {
             let e = j.s("error")
-            throw AccErr(msg: Acc.ERR[e] ?? (j.s("e").isEmpty ? "صار خطأ. جرّب مرّة ثانية." : j.s("e")), code: code)
+            throw AccErr(msg: Acc.ERR[e] ?? (j.s("e").isEmpty ? L("صار خطأ. جرّب مرّة ثانية.", "Something went wrong. Try again.") : j.s("e")), code: code)
         }
         return j
     }
@@ -125,5 +134,5 @@ let APPV = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
 
 /* الرتبة حسب السعر — نفس الموقع */
 func tier(_ p: Int) -> (String, String) {
-    p >= 450 ? ("leg", "أسطوري") : p >= 250 ? ("epi", "ملحمي") : p >= 120 ? ("rar", "نادر") : ("com", "عادي")
+    p >= 450 ? ("leg", L("أسطوري", "Legendary")) : p >= 250 ? ("epi", L("ملحمي", "Epic")) : p >= 120 ? ("rar", L("نادر", "Rare")) : ("com", L("عادي", "Common"))
 }

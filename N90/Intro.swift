@@ -13,7 +13,7 @@ struct SplashView: View {
                 HStack(spacing: 8) {
                     Text(String(format: "%02d", n)).font(anton(76)).foregroundStyle(C.brand).monospacedDigit()
                         .frame(width: 96).environment(\.layoutDirection, .leftToRight)
-                    Text("دقيقة").font(rx(38, .heavy)).foregroundStyle(C.chalk)
+                    Text(L("دقيقة", "Minutes")).font(rx(38, .heavy)).foregroundStyle(C.chalk)
                 }
                 Capsule().fill(C.line).frame(width: 150, height: 4)
                     .overlay(alignment: .leading) { Capsule().fill(C.brand).frame(width: 150 * CGFloat(n) / 90, height: 4) }
@@ -37,17 +37,21 @@ struct IntroView: View {
     let finish: (Bool) -> Void
     @EnvironmentObject var store: Store
     @State private var pg = 0
-    private let slides: [(String, String)] = [
-        ("كلّ مباراة، لحظة بلحظة", "النتائج المباشرة لأكبر البطولات، الأهداف والبطاقات والتشكيلات، وتنبيه قبل ما تبدي مباراتك."),
-        ("البثّ المباشر بجيبك", "شوف القنوات الرياضيّة من التطبيق، بجودة عالية أو خفيفة تمشي على النت الضعيف."),
-        ("توقّع، اربح، وتكشّخ", "توقّع النتيجة واربح عملات، وبدّل طقمك وإطارك وشارتك من الخزانة."),
-    ]
+    private var slides: [(String, String)] { [
+        (L("كلّ مباراة، لحظة بلحظة", "Every match, every moment"), L("النتائج المباشرة لأكبر البطولات، الأهداف والبطاقات والتشكيلات، وتنبيه قبل ما تبدي مباراتك.", "Live scores from the biggest competitions, goals, cards and lineups, plus an alert before your match kicks off.")),
+        (L("البثّ المباشر بجيبك", "Live TV in your pocket"), L("شوف القنوات الرياضيّة من التطبيق، بجودة عالية أو خفيفة تمشي على النت الضعيف.", "Watch sports channels in the app, in HD or a light mode that works on slow connections.")),
+        (L("توقّع، اربح، وتكشّخ", "Predict, win, show off"), L("توقّع النتيجة واربح عملات، وبدّل طقمك وإطارك وشارتك من الخزانة.", "Predict scores to win coins, then switch up your kit, frame and badge in the locker.")),
+    ] }
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Brand()
                 Spacer()
-                if pg < 3 { Button("تخطَّ") { withAnimation { pg = 3 } }.font(rx(14, .semibold)).foregroundStyle(C.mute) }
+                Button { switchLang(!Lang.en) } label: {
+                    Text(Lang.en ? "العربيّة" : "English").font(rx(13, .semibold)).foregroundStyle(C.chalk)
+                        .padding(.horizontal, 12).padding(.vertical, 6).overlay(Capsule().stroke(C.line, lineWidth: 1))
+                }.buttonStyle(.plain)
+                if pg < 3 { Button(L("تخطَّ", "Skip")) { withAnimation { pg = 3 } }.font(rx(14, .semibold)).foregroundStyle(C.mute) }
             }.padding(.horizontal, 20).padding(.top, 10)
 
             TabView(selection: $pg) {
@@ -72,10 +76,10 @@ struct IntroView: View {
 
             VStack(spacing: 10) {
                 if pg < 3 {
-                    Btn(title: "التالي") { withAnimation { pg += 1 } }
+                    Btn(title: L("التالي", "Next")) { withAnimation { pg += 1 } }
                 } else {
-                    Btn(title: "سوّي حساب أو ادخل") { finish(true) }
-                    Btn(title: store.favs.isEmpty ? "كمّل بدون حساب" : "يلّا نبدي", primary: false) { finish(false) }
+                    Btn(title: L("سوّي حساب أو ادخل", "Create account or sign in")) { finish(true) }
+                    Btn(title: store.favs.isEmpty ? L("كمّل بدون حساب", "Continue without account") : L("يلّا نبدي", "Let's go"), primary: false) { finish(false) }
                 }
             }.padding(.horizontal, 20).padding(.bottom, 12)
         }
@@ -111,18 +115,18 @@ private struct LiveMock: View {
     @State private var min = 61
     var body: some View {
         VStack(spacing: 14) {
-            HStack(spacing: 6) { LiveDot(); Text("مباشر  \(min)'").font(rx(13, .bold)).foregroundStyle(C.live) }
+            HStack(spacing: 6) { LiveDot(); Text(L("مباشر  \(min)'", "LIVE  \(min)'")).font(rx(13, .bold)).foregroundStyle(C.live) }
             HStack {
-                VStack(spacing: 6) { Circle().fill(Color(hex: 0xE4002B)).frame(width: 46, height: 46); Text("الأحمر").font(rx(13, .bold)) }.frame(maxWidth: .infinity)
+                VStack(spacing: 6) { Circle().fill(Color(hex: 0xE4002B)).frame(width: 46, height: 46); Text(L("الأحمر", "Reds")).font(rx(13, .bold)) }.frame(maxWidth: .infinity)
                 Text("1 - 2").font(anton(46)).environment(\.layoutDirection, .leftToRight)
-                VStack(spacing: 6) { Circle().fill(Color(hex: 0x2F6BFF)).frame(width: 46, height: 46); Text("الأزرق").font(rx(13, .bold)) }.frame(maxWidth: .infinity)
+                VStack(spacing: 6) { Circle().fill(Color(hex: 0x2F6BFF)).frame(width: 46, height: 46); Text(L("الأزرق", "Blues")).font(rx(13, .bold)) }.frame(maxWidth: .infinity)
             }.foregroundStyle(C.chalk)
             HStack(spacing: 6) {
-                ForEach(["هدف 23'", "هدف 58'", "إنذار 71'"], id: \.self) { Text($0).font(rx(12, .semibold)).foregroundStyle(C.mute).padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(C.turf3)) }
+                ForEach([L("هدف 23'", "Goal 23'"), L("هدف 58'", "Goal 58'"), L("إنذار 71'", "Yellow 71'")], id: \.self) { Text($0).font(rx(12, .semibold)).foregroundStyle(C.mute).padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(C.turf3)) }
             }
             HStack(spacing: 8) {
                 Image(systemName: "bell.badge.fill").foregroundStyle(C.gold)
-                Text("⚽ هدف! الأحمر · 2 - 1").font(rx(13, .bold)).foregroundStyle(C.chalk)
+                Text(L("⚽ هدف! الأحمر · 2 - 1", "⚽ Goal! Reds · 2 - 1")).font(rx(13, .bold)).foregroundStyle(C.chalk)
             }.padding(.horizontal, 14).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 12).fill(C.turf3))
         }
         .padding(20).background(RoundedRectangle(cornerRadius: 22).fill(C.turf2)).overlay(RoundedRectangle(cornerRadius: 22).stroke(C.line))
@@ -142,7 +146,7 @@ private struct StreamMock: View {
             Circle().fill(.white).frame(width: 12).offset(x: on ? 60 : -50, y: on ? -30 : 40)
             Image(systemName: "play.circle.fill").font(.system(size: 58)).foregroundStyle(.white.opacity(0.92)).shadow(radius: 10)
             VStack { HStack {
-                HStack(spacing: 4) { LiveDot(color: .white); Text("مباشر").font(rx(11, .heavy)).foregroundStyle(.white) }.padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(C.brand))
+                HStack(spacing: 4) { LiveDot(color: .white); Text(L("مباشر", "LIVE")).font(rx(11, .heavy)).foregroundStyle(.white) }.padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(C.brand))
                 Spacer()
                 Text("HD").font(rx(11, .heavy)).foregroundStyle(C.chalk).padding(.horizontal, 8).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.5)))
             }; Spacer() }.padding(12)
@@ -162,7 +166,7 @@ private struct CoinsMock: View {
                         .offset(y: up && k == "kt_final" ? -10 : 0)
                 }
             }
-            HStack(spacing: 6) { Coin(size: 18); Text("+30 توقّع صاب بالضبط").font(rx(13, .bold)).foregroundStyle(C.gold) }
+            HStack(spacing: 6) { Coin(size: 18); Text(L("+30 توقّع صاب بالضبط", "+30 exact score predicted")).font(rx(13, .bold)).foregroundStyle(C.gold) }
                 .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(C.gold.opacity(0.12)))
         }
         .onAppear { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { up = true } }
@@ -177,17 +181,17 @@ struct TeamsPick: View {
         ScrollView {
             VStack(spacing: 14) {
                 VStack(spacing: 6) {
-                    Text("اختار فرقك").font(rx(26, .heavy)).foregroundStyle(C.chalk)
-                    Text("يوصلك تنبيه قبل مبارياتهم، وبكلّ هدف وطرد ونتيجة.").font(rx(14)).foregroundStyle(C.mute).multilineTextAlignment(.center)
+                    Text(L("اختار فرقك", "Pick your teams")).font(rx(26, .heavy)).foregroundStyle(C.chalk)
+                    Text(L("يوصلك تنبيه قبل مبارياتهم، وبكلّ هدف وطرد ونتيجة.", "Get alerts before their matches, plus every goal, red card and result.")).font(rx(14)).foregroundStyle(C.mute).multilineTextAlignment(.center)
                 }.padding(.top, 14)
                 TeamGrid()
                 if !al.allowed {
                     Button { Task { await al.ask() } } label: {
-                        HStack(spacing: 8) { Image(systemName: "bell.fill"); Text("فعّل التنبيهات").font(rx(14, .bold)) }
+                        HStack(spacing: 8) { Image(systemName: "bell.fill"); Text(L("فعّل التنبيهات", "Turn on notifications")).font(rx(14, .bold)) }
                             .foregroundStyle(C.turf).padding(.horizontal, 18).padding(.vertical, 10).background(Capsule().fill(C.gold))
                     }.buttonStyle(.plain)
                 } else {
-                    Label("التنبيهات مفعّلة", systemImage: "checkmark.circle.fill").font(rx(13, .semibold)).foregroundStyle(C.win)
+                    Label(L("التنبيهات مفعّلة", "Notifications on"), systemImage: "checkmark.circle.fill").font(rx(13, .semibold)).foregroundStyle(C.win)
                 }
             }.padding(.horizontal, 16).padding(.bottom, 10)
         }
@@ -196,17 +200,23 @@ struct TeamsPick: View {
 }
 
 /* الأندية الأشهر (أرقام ESPN) */
-let POP: [(String, String)] = [
+private let POP_AR: [(String, String)] = [
     ("86", "ريال مدريد"), ("83", "برشلونة"), ("382", "مانشستر سيتي"), ("364", "ليفربول"), ("359", "آرسنال"), ("360", "مانشستر يونايتد"),
     ("363", "تشيلسي"), ("367", "توتنهام"), ("132", "بايرن ميونخ"), ("124", "دورتموند"), ("160", "باريس سان جيرمان"), ("1068", "أتلتيكو مدريد"),
     ("110", "إنتر ميلان"), ("103", "ميلان"), ("111", "يوفنتوس"), ("114", "نابولي"), ("929", "الهلال"), ("817", "النصر"), ("2276", "الاتّحاد"), ("8346", "الأهلي"),
 ]
+private let POP_EN: [(String, String)] = [
+    ("86", "Real Madrid"), ("83", "Barcelona"), ("382", "Man City"), ("364", "Liverpool"), ("359", "Arsenal"), ("360", "Man United"),
+    ("363", "Chelsea"), ("367", "Tottenham"), ("132", "Bayern"), ("124", "Dortmund"), ("160", "PSG"), ("1068", "Atlético"),
+    ("110", "Inter"), ("103", "AC Milan"), ("111", "Juventus"), ("114", "Napoli"), ("929", "Al Hilal"), ("817", "Al Nassr"), ("2276", "Al Ittihad"), ("8346", "Al Ahli"),
+]
+var POP: [(String, String)] { Lang.en ? POP_EN : POP_AR }
 func teamLogo(_ id: String) -> String { img("https://a.espncdn.com/i/teamlogos/soccer/500/\(id).png", 96) }
 
 struct TeamGrid: View {
     @EnvironmentObject var store: Store
     var body: some View {
-        let extra = store.favs.filter { id in !POP.contains { $0.0 == id } }.sorted().map { ($0, store.favNames[$0] ?? "فريق") }
+        let extra = store.favs.filter { id in !POP.contains { $0.0 == id } }.sorted().map { ($0, store.favNames[$0] ?? L("فريق", "Team")) }
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
             ForEach(extra + POP, id: \.0) { id, name in
                 let on = store.favs.contains(id)

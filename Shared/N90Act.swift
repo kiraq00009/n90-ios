@@ -12,5 +12,6 @@ struct N90Act: ActivityAttributes {
         var state: String                   // in / post
     }
     var id: String; var slug: String; var h: String; var a: String; var league: String
+    var en: Bool? = nil                     // 2.7.0: لغة التطبيق وقت بدء النشاط (nil = عربي)
 }
 #endif

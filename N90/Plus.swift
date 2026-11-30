@@ -41,15 +41,15 @@ struct PredBox: View {
             if open || saved != nil || ((crowd?["n"] as? NSNumber)?.intValue ?? 0) > 0 {
                 CardBox {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(open ? "توقّع النتيجة" : "توقّعات المباراة").font(rx(16, .heavy)).foregroundStyle(C.chalk)
+                        Text(open ? L("توقّع النتيجة", "Predict the score") : L("توقّعات المباراة", "Match predictions")).font(rx(16, .heavy)).foregroundStyle(C.chalk)
                         if open {
-                            Text("إذا صاب توقّعك بالضبط تربح عملات، والاتّجاه الصحيح يعطيك نقطة بالترتيب.").font(rx(12)).foregroundStyle(C.dim).padding(.top, 2)
+                            Text(L("إذا صاب توقّعك بالضبط تربح عملات، والاتّجاه الصحيح يعطيك نقطة بالترتيب.", "Nail the exact score to win coins; the right outcome earns you a point in the rankings.")).font(rx(12)).foregroundStyle(C.dim).padding(.top, 2)
                             HStack(spacing: 4) {
                                 stepper(m.h, $h)
                                 Text("-").font(anton(30)).foregroundStyle(C.dim)
                                 stepper(m.a, $a)
                             }.padding(.vertical, 14)
-                            Btn(title: saved == nil ? "ثبّت توقّعي" : saved == "\(h)-\(a)" ? "توقّعك مثبّت ✓" : "حدّث توقّعي", busy: busy) { save() }
+                            Btn(title: saved == nil ? L("ثبّت توقّعي", "Lock in prediction") : saved == "\(h)-\(a)" ? L("توقّعك مثبّت ✓", "Prediction locked ✓") : L("حدّث توقّعي", "Update prediction"), busy: busy) { save() }
                                 .disabled(saved == "\(h)-\(a)").opacity(saved == "\(h)-\(a)" ? 0.6 : 1)
                             if !msg.isEmpty { Text(msg).font(rx(12, .medium)).foregroundStyle(C.mute).padding(.top, 8) }
                         } else if let sv = saved {
@@ -88,22 +88,22 @@ struct PredBox: View {
             g = (p[0] == fh && p[1] == fa) ? 3 : ((p[0] - p[1]).signum() == (fh - fa).signum() ? 1 : 0)
         }
         return HStack {
-            Text("توقّعك").font(rx(13, .semibold)).foregroundStyle(C.mute)
+            Text(L("توقّعك", "Your pick")).font(rx(13, .semibold)).foregroundStyle(C.mute)
             Spacer()
             Text("\u{200E}\(p.first ?? 0) - \(p.last ?? 0)").font(anton(20)).foregroundStyle(C.chalk)
-            if g >= 0 { Text(g == 3 ? "بالضبط! +3" : g == 1 ? "الاتّجاه صح +1" : "ما صاب").font(rx(13, .bold)).foregroundStyle(g == 3 ? C.gold : g == 1 ? C.win : C.dim) }
+            if g >= 0 { Text(g == 3 ? L("بالضبط! +3", "Exact! +3") : g == 1 ? L("الاتّجاه صح +1", "Right outcome +1") : L("ما صاب", "Missed")).font(rx(13, .bold)).foregroundStyle(g == 3 ? C.gold : g == 1 ? C.win : C.dim) }
         }.padding(12).background(RoundedRectangle(cornerRadius: 12).fill(C.turf3))
     }
     private func save() {
         let hh = h, aa = a
         guard acc.logged else {
             Preds.put(m.id, hh, aa); saved = "\(hh)-\(aa)"
-            msg = "حفظنا توقّعك بالجهاز. سجّل دخول حتى يدخل الترتيب وتربح عملات."
+            msg = L("حفظنا توقّعك بالجهاز. سجّل دخول حتى يدخل الترتيب وتربح عملات.", "Saved on this device. Sign in to enter the rankings and win coins.")
             nav.wantLogin = true; nav.tab = "me"; return
         }
         busy = true
         Task {
-            do { try await acc.pred(m.id, m.slug, hh, aa); Preds.put(m.id, hh, aa); saved = "\(hh)-\(aa)"; msg = "ثبّتنا توقّعك \(hh) - \(aa)"; crowd = try? await acc.predCrowd(m.id) }
+            do { try await acc.pred(m.id, m.slug, hh, aa); Preds.put(m.id, hh, aa); saved = "\(hh)-\(aa)"; msg = L("ثبّتنا توقّعك \(hh) - \(aa)", "Prediction locked: \(hh) - \(aa)"); crowd = try? await acc.predCrowd(m.id) }
             catch { msg = error.localizedDescription }
             busy = false
         }
@@ -118,7 +118,7 @@ private struct CrowdBar: View {
         let pd = Double((c["d"] as? NSNumber)?.intValue ?? 0) * 100 / Double(n)
         let pa = max(0, 100 - ph - pd)
         VStack(alignment: .leading, spacing: 6) {
-            HStack { Text("شنو توقّع الناس").font(rx(13, .bold)).foregroundStyle(C.chalk); Spacer(); Text("\(n) توقّع").font(rx(12, .medium)).foregroundStyle(C.dim) }
+            HStack { Text(L("شنو توقّع الناس", "What fans predict")).font(rx(13, .bold)).foregroundStyle(C.chalk); Spacer(); Text(L("\(n) توقّع", "\(n) \(n == 1 ? "prediction" : "predictions")")).font(rx(12, .medium)).foregroundStyle(C.dim) }
             GeometryReader { g in
                 HStack(spacing: 2) {
                     if ph > 0 { Rectangle().fill(C.brand).frame(width: max(2, (g.size.width - 4) * ph / 100)) }
@@ -127,11 +127,11 @@ private struct CrowdBar: View {
                 }.clipShape(RoundedRectangle(cornerRadius: 5))
             }.frame(height: 10)
             HStack {
-                Text("فوز \(m.h.name) \u{200E}\(Int(ph.rounded()))%").lineLimit(1)
-                Spacer(); Text("تعادل \u{200E}\(Int(pd.rounded()))%"); Spacer()
-                Text("فوز \(m.a.name) \u{200E}\(Int(pa.rounded()))%").lineLimit(1)
+                Text(L("فوز \(m.h.name) \u{200E}\(Int(ph.rounded()))%", "\(m.h.name) \(Int(ph.rounded()))%")).lineLimit(1)
+                Spacer(); Text(L("تعادل \u{200E}\(Int(pd.rounded()))%", "Draw \(Int(pd.rounded()))%")); Spacer()
+                Text(L("فوز \(m.a.name) \u{200E}\(Int(pa.rounded()))%", "\(m.a.name) \(Int(pa.rounded()))%")).lineLimit(1)
             }.font(rx(11, .semibold)).foregroundStyle(C.mute)
-            if !c.s("top").isEmpty { Text("أكثر نتيجة متوقّعة: \u{200E}\(c.s("top").replacingOccurrences(of: "-", with: " - "))").font(rx(12, .medium)).foregroundStyle(C.dim) }
+            if !c.s("top").isEmpty { Text(L("أكثر نتيجة متوقّعة: \u{200E}\(c.s("top").replacingOccurrences(of: "-", with: " - "))", "Most predicted: \(c.s("top").replacingOccurrences(of: "-", with: " - "))")).font(rx(12, .medium)).foregroundStyle(C.dim) }
         }
     }
 }
@@ -139,21 +139,22 @@ private struct CrowdBar: View {
 /* ——— أزرار: شارك الصورة / أضف للتقويم / ترتيب المتوقّعين ——— */
 struct MatchActs: View {
     let m: Match
+    var evs: [Ev] = []
     @State private var shareItems: [Any]? = nil
     @State private var busy = false
     @State private var cal = false
     var body: some View {
         HStack(spacing: 8) {
-            act(busy ? "لحظة…" : "شارك الصورة") {
+            act(busy ? L("لحظة…", "One sec…") : L("شارك الصورة", "Share image")) {
                 guard !busy else { return }; busy = true
-                Task { let img = await shareImage(m); busy = false
+                Task { let img = await shareImage(m, evs); busy = false
                     if let img { shareItems = [img, URL(string: "\(Net.SITE)/90min/#/m/\(m.slug)/\(m.id)")!] } }
             }
-            if m.state == "pre" { act("أضف للتقويم") {
+            if m.state == "pre" { act(L("أضف للتقويم", "Add to calendar")) {
                 if #available(iOS 17, *) { cal = true }
                 else { EKEventStore().requestAccess(to: .event) { _, _ in DispatchQueue.main.async { cal = true } } }
             } }
-            NavigationLink(value: Route.rank) { label("ترتيب المتوقّعين") }.buttonStyle(.plain)
+            NavigationLink(value: Route.rank) { label(L("ترتيب المتوقّعين", "Predictor rankings")) }.buttonStyle(.plain)
         }
         .padding(.horizontal, 12).padding(.top, 10)
         .sheet(isPresented: Binding(get: { shareItems != nil }, set: { if !$0 { shareItems = nil } })) { ActivitySheet(items: shareItems ?? []) }
@@ -202,42 +203,61 @@ private func loadUI(_ u: String) async -> UIImage? {
     guard let r = try? await URLSession.shared.data(from: url) else { return nil }
     return UIImage(data: r.0)
 }
-@MainActor func shareImage(_ m: Match) async -> UIImage? {
+@MainActor func shareImage(_ m: Match, _ evs: [Ev] = []) async -> UIImage? {
     async let lh = loadUI(m.h.logo), la = loadUI(m.a.logo)
-    let card = ShareCard(m: m, lh: await lh, la: await la)
+    let card = ShareCard(m: m, lh: await lh, la: await la, evs: evs)
     let r = ImageRenderer(content: card); r.scale = 1
     return r.uiImage
 }
 private struct ShareCard: View {
-    let m: Match; let lh: UIImage?; let la: UIImage?
+    let m: Match; let lh: UIImage?; let la: UIImage?; var evs: [Ev] = []
     var body: some View {
         let K = kitCols(m)
         let (cls, txt) = status(m)
         let chip = m.state == "pre" ? dayLong(m.date) : txt
         ZStack(alignment: .topLeading) {
-            K.h
-            Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: 1080 * 0.42, y: 0)); p.addLine(to: CGPoint(x: 1080 * 0.58, y: 1350)); p.addLine(to: CGPoint(x: 0, y: 1350)); p.closeSubpath() }.fill(K.a)
+            Lang.en ? K.a : K.h
+            Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: 1080 * 0.42, y: 0)); p.addLine(to: CGPoint(x: 1080 * 0.58, y: 1350)); p.addLine(to: CGPoint(x: 0, y: 1350)); p.closeSubpath() }.fill(Lang.en ? K.h : K.a)
             LinearGradient(stops: [.init(color: Color(hex: 0x0A0B0E, 0.35), location: 0), .init(color: Color(hex: 0x0A0B0E, 0.55), location: 0.55), .init(color: Color(hex: 0x0A0B0E, 0.92), location: 1)], startPoint: .top, endPoint: .bottom)
             VStack(spacing: 0) {
                 Text(LNAME[m.slug] ?? "").font(rx(36, .semibold)).foregroundStyle(.white.opacity(0.85)).padding(.top, 84)
                 HStack(alignment: .top, spacing: 0) {
-                    team(m.a, la); team(m.h, lh)            // المضيف يمين
+                    if Lang.en { team(m.h, lh); team(m.a, la) }     // 2.7.0 بالإنكليزي: المضيف يسار
+                    else { team(m.a, la); team(m.h, lh) }            // المضيف يمين
                 }.padding(.top, 140)
-                Text(m.state == "pre" ? hm(m.date) : "\(m.a.score)  -  \(m.h.score)").font(anton(m.state == "pre" ? 220 : 300)).foregroundStyle(.white).padding(.top, 20).lineLimit(1)
+                Text(m.state == "pre" ? hm(m.date) : (Lang.en ? "\(m.h.score)  -  \(m.a.score)" : "\(m.a.score)  -  \(m.h.score)")).font(anton(m.state == "pre" ? 220 : 300)).foregroundStyle(.white).padding(.top, 20).lineLimit(1)
                 Text(chip).font(rx(40, .bold)).foregroundStyle(cls == "live" ? .white : Color(hex: 0x0E1014))
                     .padding(.horizontal, 35).frame(height: 74).background(Capsule().fill(cls == "live" ? C.brand : .white))
+                if m.state != "pre" {     // الهدّافين: الضيف يسار والمضيف يمين، سطرين لكلّ فريق
+                    let G = evs.filter { $0.kind == "goal" && !$0.who.isEmpty }
+                    HStack(alignment: .top) {
+                        scorers(G.filter { $0.home == Lang.en }, .leading)
+                        Spacer()
+                        scorers(G.filter { $0.home != Lang.en }, .trailing)
+                    }.padding(.horizontal, 90).padding(.top, 34)
+                }
                 Spacer()
                 HStack {
                     Text("premium.dawwirli.watch/90min").font(rx(30, .semibold)).foregroundStyle(.white.opacity(0.7))
                     Spacer()
-                    Text("دقيقة").font(rx(46, .heavy)).foregroundStyle(.white)
-                    Text("90").font(anton(64)).foregroundStyle(C.brand)
+                    if Lang.en {
+                        Text("90").font(anton(64)).foregroundStyle(C.brand)
+                        Text("Minutes").font(rx(46, .heavy)).foregroundStyle(.white)
+                    } else {
+                        Text("دقيقة").font(rx(46, .heavy)).foregroundStyle(.white)
+                        Text("90").font(anton(64)).foregroundStyle(C.brand)
+                    }
                 }.padding(.horizontal, 70).padding(.bottom, 56)
                 C.brand.frame(height: 10)
             }.frame(width: 1080, height: 1350)
         }
         .frame(width: 1080, height: 1350)
         .environment(\.layoutDirection, .leftToRight)
+    }
+    private func line(_ e: Ev) -> String { "\u{26BD} \(e.who.split(separator: " ").last.map(String.init) ?? e.who) \(e.min.replacingOccurrences(of: "'+", with: "+"))\(e.og ? L(" (ع)", " (OG)") : "")" }
+    private func scorers(_ L: [Ev], _ al: HorizontalAlignment) -> some View {
+        let n = L.count > 2 ? [line(L[0]), line(L[1]) + "  +\(L.count - 2)"] : L.map { line($0) }
+        return VStack(alignment: al, spacing: 6) { ForEach(n, id: \.self) { Text($0).font(rx(28, .semibold)).foregroundStyle(.white.opacity(0.88)).lineLimit(1) } }
     }
     private func team(_ s: Side, _ i: UIImage?) -> some View {
         VStack(spacing: 30) {
@@ -255,29 +275,32 @@ struct MomCard: View {
         let K = kitCols(m)
         CardBox {
             VStack(alignment: .leading, spacing: 6) {
-                HStack { Text("ضغط المباراة").font(rx(16, .heavy)).foregroundStyle(C.chalk); Spacer(); Text("تسديدات وركنيّات كلّ ٥ دقايق").font(rx(11, .medium)).foregroundStyle(C.dim) }
+                HStack { Text(L("ضغط المباراة", "Momentum")).font(rx(16, .heavy)).foregroundStyle(C.chalk); Spacer(); Text(L("تسديدات وركنيّات كلّ ٥ دقايق", "Shots & corners per 5 min")).font(rx(11, .medium)).foregroundStyle(C.dim) }
                 legend(m.h.name, K.h)
+                let en = Lang.en      // 2.7.0: بالإنكليزي الوقت يمشي من اليسار لليمين
                 Canvas { ctx, size in
                     let nb = mo.nb, bw = size.width / CGFloat(nb), mid = size.height / 2
                     let mx = max(1, mo.h.max() ?? 1, mo.a.max() ?? 1)
                     ctx.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(C.line))
-                    let ht = size.width - CGFloat(45.0 / Double(nb * 5)) * size.width
+                    let htx = CGFloat(45.0 / Double(nb * 5)) * size.width
+                    let ht = en ? htx : size.width - htx
                     ctx.fill(Path(CGRect(x: ht, y: 4, width: 1, height: size.height - 8)), with: .color(C.dim.opacity(0.5)))
                     for i in 0..<nb {
-                        let x0 = size.width - CGFloat(i + 1) * bw + 1.5, w = bw - 3
+                        let x0 = (en ? CGFloat(i) * bw : size.width - CGFloat(i + 1) * bw) + 1.5, w = bw - 3
                         let hh = CGFloat(mo.h[i] / mx) * (mid - 6), ah = CGFloat(mo.a[i] / mx) * (mid - 6)
                         if hh > 0.5 { ctx.fill(Path(roundedRect: CGRect(x: x0, y: mid - hh, width: w, height: hh), cornerRadius: 2), with: .color(vis(K.h))) }
                         if ah > 0.5 { ctx.fill(Path(roundedRect: CGRect(x: x0, y: mid, width: w, height: ah), cornerRadius: 2), with: .color(vis(K.a))) }
                     }
                     for (mn, home) in mo.goals {
-                        let gx = size.width - CGFloat(mn / Double(nb * 5)) * size.width, gy: CGFloat = home ? 10 : size.height - 10
+                        let gxx = CGFloat(mn / Double(nb * 5)) * size.width
+                        let gx = en ? gxx : size.width - gxx, gy: CGFloat = home ? 10 : size.height - 10
                         ctx.fill(Path(ellipseIn: CGRect(x: gx - 6, y: gy - 6, width: 12, height: 12)), with: .color(.white))
                         ctx.fill(Path(ellipseIn: CGRect(x: gx - 2.5, y: gy - 2.5, width: 5, height: 5)), with: .color(Color(hex: 0x111111)))
                     }
                 }
                 .frame(height: 120).environment(\.layoutDirection, .leftToRight)
                 legend(m.a.name, K.a)
-                HStack { Text("البداية"); Spacer(); Text("الاستراحة"); Spacer(); Text("\(mo.nb * 5)'") }.font(rx(10, .medium)).foregroundStyle(C.dim)
+                HStack { Text(L("البداية", "KO")); Spacer(); Text(L("الاستراحة", "HT")); Spacer(); Text("\(mo.nb * 5)'") }.font(rx(10, .medium)).foregroundStyle(C.dim)
             }.padding(14)
         }
     }
@@ -299,26 +322,26 @@ struct RankView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("3 نقاط للنتيجة بالضبط، ونقطة للاتّجاه الصحيح (فوز/تعادل).").font(rx(13)).foregroundStyle(C.mute).padding(.horizontal, 16)
-                HStack(spacing: 8) { Chip(text: "هالأسبوع", on: w == "w") { w = "w" }; Chip(text: "هالشهر", on: w == "m") { w = "m" } }.padding(.horizontal, 16)
-                if err { EmptyBox(title: "ما كدرنا نجيب الترتيب", body_: "تأكّد من النت وارجع جرّب.") }
+                Text(L("3 نقاط للنتيجة بالضبط، ونقطة للاتّجاه الصحيح (فوز/تعادل).", "3 points for the exact score, 1 point for the right outcome (win/draw).")).font(rx(13)).foregroundStyle(C.mute).padding(.horizontal, 16)
+                HStack(spacing: 8) { Chip(text: L("هالأسبوع", "This week"), on: w == "w") { w = "w" }; Chip(text: L("هالشهر", "This month"), on: w == "m") { w = "m" } }.padding(.horizontal, 16)
+                if err { EmptyBox(title: L("ما كدرنا نجيب الترتيب", "Couldn't load rankings"), body_: L("تأكّد من النت وارجع جرّب.", "Check your connection and try again.")) }
                 else if let j = d {
                     CardBox {
                         Group {
                             if !acc.logged {
                                 VStack(alignment: .leading, spacing: 10) {
-                                    Text("سجّل دخول حتى تدخل الترتيب وتربح عملات").font(rx(14, .bold)).foregroundStyle(C.chalk)
-                                    Btn(title: "ادخل أو سوّي حساب") { nav.wantLogin = true; nav.tab = "me" }
+                                    Text(L("سجّل دخول حتى تدخل الترتيب وتربح عملات", "Sign in to join the rankings and win coins")).font(rx(14, .bold)).foregroundStyle(C.chalk)
+                                    Btn(title: L("ادخل أو سوّي حساب", "Sign in or create account")) { nav.wantLogin = true; nav.tab = "me" }
                                 }
                             } else if let me = j.o("me") {
-                                HStack { Text("مركزك").font(rx(13, .semibold)).foregroundStyle(C.mute); Spacer(); Text("#\(me.s("rk"))").font(anton(26)).foregroundStyle(C.gold); Text("\(me.s("pts")) نقطة").font(rx(14, .bold)).foregroundStyle(C.chalk).padding(.leading, 12) }
+                                HStack { Text(L("مركزك", "Your rank")).font(rx(13, .semibold)).foregroundStyle(C.mute); Spacer(); Text("#\(me.s("rk"))").font(anton(26)).foregroundStyle(C.gold); Text(L("\(me.s("pts")) نقطة", "\(me.s("pts")) pts")).font(rx(14, .bold)).foregroundStyle(C.chalk).padding(.leading, 12) }
                             } else {
-                                Text("بعدك ما عندك توقّعات محسومة بهالفترة. توقّع مباراة وارجع.").font(rx(13, .medium)).foregroundStyle(C.mute)
+                                Text(L("بعدك ما عندك توقّعات محسومة بهالفترة. توقّع مباراة وارجع.", "No settled predictions in this period yet. Predict a match and check back.")).font(rx(13, .medium)).foregroundStyle(C.mute)
                             }
                         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     }.padding(.horizontal, 12)
                     let top = j.a("top")
-                    if top.isEmpty { EmptyBox(title: "ماكو توقّعات محسومة بعد", body_: "أوّل ما تخلص المباريات يطلع الترتيب.") }
+                    if top.isEmpty { EmptyBox(title: L("ماكو توقّعات محسومة بعد", "No settled predictions yet"), body_: L("أوّل ما تخلص المباريات يطلع الترتيب.", "Rankings appear as soon as matches finish.")) }
                     else {
                         CardBox {
                             VStack(spacing: 0) {
@@ -333,7 +356,7 @@ struct RankView: View {
             }.padding(.vertical, 12)
         }
         .background(C.turf)
-        .navigationTitle("ترتيب المتوقّعين").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(L("ترتيب المتوقّعين", "Predictor rankings")).navigationBarTitleDisplayMode(.inline)
         .task(id: w) { d = nil; err = false; do { d = try await acc.predTop(w) } catch { err = true } }
     }
     private func row(_ r: J) -> some View {
@@ -349,10 +372,10 @@ struct RankView: View {
             }.frame(width: 36, height: 36).clipShape(Circle())
             VStack(alignment: .leading, spacing: 1) {
                 Text(r.s("n")).font(rx(14, .bold)).foregroundStyle(C.chalk).lineLimit(1)
-                Text("\(r.s("c")) توقّع · \(r.s("ex")) بالضبط").font(rx(11, .medium)).foregroundStyle(C.dim)
+                Text(L("\(r.s("c")) توقّع · \(r.s("ex")) بالضبط", "\(r.s("c")) predictions · \(r.s("ex")) exact")).font(rx(11, .medium)).foregroundStyle(C.dim)
             }
             Spacer()
-            Text(r.s("pts")).font(anton(22)).foregroundStyle(C.chalk); Text("نقطة").font(rx(11, .medium)).foregroundStyle(C.dim)
+            Text(r.s("pts")).font(anton(22)).foregroundStyle(C.chalk); Text(L("نقطة", "pts")).font(rx(11, .medium)).foregroundStyle(C.dim)
         }.padding(.horizontal, 14).padding(.vertical, 10).background(mine ? C.brand.opacity(0.12) : .clear)
     }
 }
@@ -400,13 +423,14 @@ func loadPlayer(_ id: String) async throws -> PInfo {
         if ns.count == 2 { cm = Int((Double(ns[0] * 12 + ns[1]) * 2.54).rounded()) }
     }
     let pos = a.o("position")
-    let posT = POSN[pos?.s("name") ?? ""] ?? ((pos?.s("displayName") ?? "") == "Unknown" ? "" : (pos?.s("displayName") ?? ""))
-    let nat = NAT[a.s("citizenship")] ?? a.s("citizenship")
+    let posRaw = (pos?.s("displayName") ?? "") == "Unknown" ? "" : (pos?.s("displayName") ?? "")
+    let posT = Lang.en ? posRaw : (POSN[pos?.s("name") ?? ""] ?? posRaw)
+    let nat = Lang.en ? a.s("citizenship") : (NAT[a.s("citizenship")] ?? a.s("citizenship"))
     let age = Int(a.s("age")) ?? 0
-    let facts = [("المركز", posT), ("العمر", age > 0 ? "\(age) سنة" : ""), ("الجنسيّة", nat), ("الطول", cm > 0 ? "\(cm) سم" : ""), ("الرقم", a.s("jersey"))].filter { !$0.1.isEmpty }
-    let totals: [(String, Int)] = club.isEmpty ? [] : [("أساسي", sum("starts")), ("الأهداف", sum("totalGoals")), ("الصناعة", sum("goalAssists")),
-        ("التسديدات", sum("totalShots")), ("على المرمى", sum("shotsOnTarget")), ("الإنذارات", sum("yellowCards"))]
-    let C0 = [("starts", "أساسي"), ("totalGoals", "أهداف"), ("goalAssists", "صناعة"), ("totalShots", "تسديد"), ("yellowCards", "إنذار"), ("redCards", "طرد")].filter { col($0.0) >= 0 }
+    let facts = [(L("المركز", "Position"), posT), (L("العمر", "Age"), age > 0 ? L("\(age) سنة", "\(age)") : ""), (L("الجنسيّة", "Nationality"), nat), (L("الطول", "Height"), cm > 0 ? L("\(cm) سم", "\(cm) cm") : ""), (L("الرقم", "Shirt"), a.s("jersey"))].filter { !$0.1.isEmpty }
+    let totals: [(String, Int)] = club.isEmpty ? [] : [(L("أساسي", "Starts"), sum("starts")), (L("الأهداف", "Goals"), sum("totalGoals")), (L("الصناعة", "Assists"), sum("goalAssists")),
+        (L("التسديدات", "Shots"), sum("totalShots")), (L("على المرمى", "On target"), sum("shotsOnTarget")), (L("الإنذارات", "Yellows"), sum("yellowCards"))]
+    let C0 = [("starts", L("أساسي", "ST")), ("totalGoals", L("أهداف", "G")), ("goalAssists", L("صناعة", "A")), ("totalShots", L("تسديد", "SH")), ("yellowCards", L("إنذار", "YC")), ("redCards", L("طرد", "RC"))].filter { col($0.0) >= 0 }
     let rows = splits.map { s -> (String, [String]) in
         let n = LNAME[s.s("leagueSlug")] ?? s.s("displayName").replacingOccurrences(of: #"^\d{4}(-\d{2})?\s*"#, with: "", options: .regularExpression)
         return (n, C0.map { sv(s, col($0.0)) })
@@ -420,7 +444,7 @@ func loadPlayer(_ id: String) async throws -> PInfo {
         var lg = ""
         if let ld = try? JSONSerialization.data(withJSONObject: e["links"] ?? []), let ls = String(data: ld, encoding: .utf8),
            let r = ls.range(of: #"leagueAbbrev=[a-z0-9._]+"#, options: .regularExpression) { lg = String(ls[r].dropFirst("leagueAbbrev=".count)) }
-        let role = sv(x, 0) == "Started" ? "أساسي" : sv(x, 0) == "Sub" ? "بديل" : ""
+        let role = sv(x, 0) == "Started" ? L("أساسي", "Started") : sv(x, 0) == "Sub" ? L("بديل", "Sub") : ""
         let on = Teams.ar(op)
         return PGame(res: e.s("gameResult"), opp: on.isEmpty ? op.s("displayName") : on, oppLogo: img(op.s("logo")), away: e.s("atVs") == "@", score: e.s("score"),
                      g: gv("totalGoals"), ast: gv("goalAssists"), yc: gv("yellowCards"), rc: gv("redCards"), role: role, slug: lg, ev: x.s("eventId"))
@@ -436,6 +460,21 @@ func pimgURL(_ id: String, _ name: String) -> URL? {
     guard !id.isEmpty, id.allSatisfy({ $0.isNumber }) else { return nil }
     let n = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
     return URL(string: "\(Net.SITE)/90min/social/pimg/\(id).jpg?n=\(n)")
+}
+/* دائرة بحروف اسم اللاعب: تبيّن تحت الصورة، وتبقى إذا ما إله صورة */
+func pIni(_ n: String) -> String {
+    let clean = n.folding(options: .diacriticInsensitive, locale: nil).unicodeScalars.filter { CharacterSet.letters.contains($0) || $0 == " " || $0 == "-" || $0 == "'" }
+    let w = String(String.UnicodeScalarView(clean)).split(whereSeparator: { $0 == " " }).map(String.init).filter { !$0.isEmpty }
+    if w.isEmpty { return "" }
+    if w.count == 1 { return String(w[0].prefix(2)).uppercased() }
+    return (String(w[0].prefix(1)) + String(w[w.count - 1].prefix(1))).uppercased()
+}
+struct PIni: View {
+    let name: String; let size: CGFloat
+    var body: some View {
+        Circle().fill(Color(red: 0.23, green: 0.26, blue: 0.31)).frame(width: size, height: size)
+            .overlay(Text(pIni(name)).font(.system(size: max(9, size * 0.38), weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.6))
+    }
 }
 struct PFace: View {
     let id: String; let name: String
@@ -453,11 +492,11 @@ struct PlayerView: View {
     var body: some View {
         ScrollView {
             if let q = p { content(q) }
-            else if err { EmptyBox(title: "ما كدرنا نجيب صفحة اللاعب", body_: "تأكّد من النت وارجع جرّب.") }
+            else if err { EmptyBox(title: L("ما كدرنا نجيب صفحة اللاعب", "Couldn't load player"), body_: L("تأكّد من النت وارجع جرّب.", "Check your connection and try again.")) }
             else { Skel(h: 240).padding(12) }
         }
         .background(C.turf)
-        .navigationTitle(p?.name ?? "اللاعب").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(p?.name ?? L("اللاعب", "Player")).navigationBarTitleDisplayMode(.inline)
         .task(id: id) { do { p = try await loadPlayer(id) } catch { err = true } }
     }
     @ViewBuilder private func content(_ q: PInfo) -> some View {
@@ -501,9 +540,9 @@ struct PlayerView: View {
             if !q.splits.isEmpty {
                 CardBox {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("هالموسم حسب البطولة").font(rx(15, .heavy)).foregroundStyle(C.chalk).padding(.horizontal, 14).padding(.vertical, 10)
+                        Text(L("هالموسم حسب البطولة", "This season by competition")).font(rx(15, .heavy)).foregroundStyle(C.chalk).padding(.horizontal, 14).padding(.vertical, 10)
                         HStack(spacing: 0) {
-                            Text("البطولة").frame(maxWidth: .infinity, alignment: .leading)
+                            Text(L("البطولة", "Competition")).frame(maxWidth: .infinity, alignment: .leading)
                             ForEach(q.cols, id: \.self) { Text($0).frame(width: 40) }
                         }.font(rx(11, .semibold)).foregroundStyle(C.dim).padding(.horizontal, 14).padding(.bottom, 6)
                         ForEach(Array(q.splits.enumerated()), id: \.offset) { _, s in
@@ -517,7 +556,7 @@ struct PlayerView: View {
                 }.padding(.horizontal, 12)
             }
             if !q.games.isEmpty {
-                Text("آخر مبارياته").font(rx(15, .heavy)).foregroundStyle(C.chalk).padding(.horizontal, 16).padding(.top, 4)
+                Text(L("آخر مبارياته", "Recent matches")).font(rx(15, .heavy)).foregroundStyle(C.chalk).padding(.horizontal, 16).padding(.top, 4)
                 CardBox {
                     VStack(spacing: 0) {
                         ForEach(Array(q.games.enumerated()), id: \.offset) { i, g in
@@ -528,20 +567,20 @@ struct PlayerView: View {
                     }
                 }.padding(.horizontal, 12)
             }
-            if q.splits.isEmpty && q.games.isEmpty { EmptyBox(title: "ما كو أرقام لهاللاعب هسّه") }
+            if q.splits.isEmpty && q.games.isEmpty { EmptyBox(title: L("ما كو أرقام لهاللاعب هسّه", "No stats for this player yet")) }
         }.padding(.bottom, 28)
     }
     private func gameRow(_ g: PGame) -> some View {
-        let (rc, rt): (Color, String) = g.res == "W" ? (C.win, "فوز") : g.res == "L" ? (Color(hex: 0xF0644B), "خسارة") : (Color(hex: 0xD2B45A), "تعادل")
+        let (rc, rt): (Color, String) = g.res == "W" ? (C.win, L("فوز", "W")) : g.res == "L" ? (Color(hex: 0xF0644B), L("خسارة", "L")) : (Color(hex: 0xD2B45A), L("تعادل", "D"))
         var tags: [String] = []
         if g.g > 0 { tags.append("⚽" + (g.g > 1 ? "×\(g.g)" : "")) }
-        if g.ast > 0 { tags.append("صناعة" + (g.ast > 1 ? " ×\(g.ast)" : "")) }
+        if g.ast > 0 { tags.append(L("صناعة", "Assist") + (g.ast > 1 ? " ×\(g.ast)" : "")) }
         if g.yc > 0 { tags.append("🟨") }; if g.rc > 0 { tags.append("🟥") }; if !g.role.isEmpty { tags.append(g.role) }
         return HStack(spacing: 10) {
             Text(rt).font(rx(11, .bold)).foregroundStyle(Color(hex: 0x0E1014)).frame(width: 48).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 6).fill(rc))
             Logo(url: g.oppLogo, size: 22)
             VStack(alignment: .leading, spacing: 1) {
-                Text((g.away ? "خارج ضدّ " : "ضدّ ") + g.opp).font(rx(13, .semibold)).foregroundStyle(C.chalk).lineLimit(1)
+                Text((g.away ? L("خارج ضدّ ", "Away vs ") : L("ضدّ ", "vs ")) + g.opp).font(rx(13, .semibold)).foregroundStyle(C.chalk).lineLimit(1)
                 if !tags.isEmpty { Text(tags.joined(separator: " · ")).font(rx(11, .medium)).foregroundStyle(C.dim) }
             }
             Spacer()

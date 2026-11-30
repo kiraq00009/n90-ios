@@ -14,12 +14,14 @@ final class ReelStore: ObservableObject {
     @Published var items: [Reel]? = nil
     @Published var failed = false
     private var at = Date.distantPast
+    private var en = Lang.en          // 2.7.0: أسماء الفرق بلغة التحميل؛ إذا تبدّلت اللغة نعيد التحميل
     private func tn(_ t: J?) -> String {
         let n = t?.s("n") ?? ""
+        if Lang.en { return n }
         return Teams.map[n] ?? Teams.map[t?.s("sn") ?? ""] ?? n
     }
     func load() async {
-        if items != nil && Date().timeIntervalSince(at) < 900 { return }
+        if items != nil && en == Lang.en && Date().timeIntervalSince(at) < 900 { return }
         do {
             let j = try await Net.json(Net.SITE + "/90min/social/reels", ttl: 600)
             let arr = (j["items"] as? [J]) ?? []
@@ -39,7 +41,7 @@ final class ReelStore: ObservableObject {
                              lg: x.s("lg"), mid: x.s("mid"))
                 out.append(r)
             }
-            items = out; at = Date(); failed = false
+            items = out; at = Date(); failed = false; en = Lang.en
         } catch {
             if items == nil { failed = true }
         }
@@ -95,7 +97,7 @@ struct PlayerLayerView: UIViewRepresentable {
     func updateUIView(_ v: V, context: Context) { if v.pl.player !== player { v.pl.player = player } }
 }
 
-private let KIND: [String: String] = ["goal": "هدف", "skill": "مهارة", "save": "تصدّي", "moment": "لقطة"]
+private var KIND: [String: String] { Lang.en ? ["goal": "Goal", "skill": "Skill", "save": "Save", "moment": "Moment"] : ["goal": "هدف", "skill": "مهارة", "save": "تصدّي", "moment": "لقطة"] }
 
 struct ReelsView: View {
     @StateObject private var store = ReelStore.shared
@@ -116,11 +118,11 @@ struct ReelsView: View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             if store.failed {
-                msg("ما كدرنا نجيب الفيديوهات، تأكّد من النت وارجع جرّب.")
+                msg(L("ما كدرنا نجيب الفيديوهات، تأكّد من النت وارجع جرّب.", "Couldn't load videos. Check your connection and try again."))
             } else if store.items == nil {
-                msg("نجيب الأهداف…")
+                msg(L("نجيب الأهداف…", "Loading goals…"))
             } else if list.isEmpty {
-                msg((store.items ?? []).isEmpty ? "الفيديوهات تتجمّع بعد كلّ مباراة، ارجع بعد شويّة." : "ما كو فيديوهات من هالنوع هسّه.")
+                msg((store.items ?? []).isEmpty ? L("الفيديوهات تتجمّع بعد كلّ مباراة، ارجع بعد شويّة.", "Videos are added after every match. Check back soon.") : L("ما كو فيديوهات من هالنوع هسّه.", "No videos of this type right now."))
             } else {
                 pager
             }
@@ -141,7 +143,7 @@ struct ReelsView: View {
 
     private var chips: some View {
         HStack(spacing: 8) {
-            ForEach([("all", "الكلّ"), ("goal", "أهداف"), ("skill", "مهارات ولقطات")], id: \.0) { k, l in
+            ForEach([("all", L("الكلّ", "All")), ("goal", L("أهداف", "Goals")), ("skill", L("مهارات ولقطات", "Skills & moments"))], id: \.0) { k, l in
                 let on = f == k
                 Button { f = k } label: {
                     Text(l).font(rx(13, on ? .bold : .medium)).foregroundColor(on ? .black : C.chalk)
@@ -158,7 +160,7 @@ struct ReelsView: View {
             TabView(selection: $sel) {
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
                     ReelSlide(r: r, active: i == sel, pl: pl)
-                        .environment(\.layoutDirection, .rightToLeft)
+                        .environment(\.layoutDirection, Lang.dir)
                         .frame(width: g.size.width, height: g.size.height)
                         .rotationEffect(.degrees(-90))
                         .frame(width: g.size.height, height: g.size.width)
@@ -208,7 +210,7 @@ struct ReelSlide: View {
 
     private var info: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(KIND[r.kind] ?? "لقطة").font(rx(12, .bold)).foregroundColor(.black)
+            Text(KIND[r.kind] ?? L("لقطة", "Moment")).font(rx(12, .bold)).foregroundColor(.black)
                 .padding(.horizontal, 10).padding(.vertical, 2)
                 .background(Capsule().fill(r.kind == "goal" ? C.gold : C.chalk))
             if !r.who.isEmpty {
@@ -238,8 +240,8 @@ struct ReelSlide: View {
     }
 
     private var sub: String {
-        let k = KIND[r.kind] ?? "لقطة"
-        let m = r.min.isEmpty ? "" : " · الدقيقة \u{2066}\(r.min)\u{2069}"
+        let k = KIND[r.kind] ?? L("لقطة", "Moment")
+        let m = r.min.isEmpty ? "" : L(" · الدقيقة \u{2066}\(r.min)\u{2069}", " · \(r.min)'")
         return k + m + " · " + (r.forHome ? r.hN : r.aN)
     }
 
@@ -249,10 +251,10 @@ struct ReelSlide: View {
     private var side: some View {
         VStack(spacing: 18) {
             Button { pl.setSound(!pl.sound) } label: {
-                sideIcon(pl.sound ? "speaker.wave.2.fill" : "speaker.slash.fill", pl.sound ? "صوت" : "صامت")
+                sideIcon(pl.sound ? "speaker.wave.2.fill" : "speaker.slash.fill", pl.sound ? L("صوت", "Sound") : L("صامت", "Muted"))
             }
-            ShareLink(item: shareURL, message: Text(shareText + " · 90 دقيقة")) { sideIcon("square.and.arrow.up", "شارك") }
-            NavigationLink(value: Route.match(r.lg, r.mid, nil)) { sideIcon("sportscourt", "المباراة") }
+            ShareLink(item: shareURL, message: Text(shareText + L(" · 90 دقيقة", " · 90 Minutes"))) { sideIcon("square.and.arrow.up", L("شارك", "Share")) }
+            NavigationLink(value: Route.match(r.lg, r.mid, nil)) { sideIcon("sportscourt", L("المباراة", "Match")) }
         }
         .padding(.bottom, 8)
     }

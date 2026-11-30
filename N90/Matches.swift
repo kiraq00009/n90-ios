@@ -4,7 +4,7 @@ struct Brand: View {
     var body: some View {
         HStack(spacing: 6) {
             Text("90").font(anton(28)).foregroundStyle(C.brand)
-            Text("دقيقة").font(rx(20, .heavy)).foregroundStyle(C.chalk)
+            Text(L("دقيقة", "Minutes")).font(rx(20, .heavy)).foregroundStyle(C.chalk)
         }
     }
 }

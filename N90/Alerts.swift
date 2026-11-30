@@ -15,16 +15,16 @@ final class Alerts: ObservableObject {
     static let shared = Alerts()
     static var BG: String { N90_BG }
 
-    static let KINDS: [(String, String, String)] = [
-        ("pre", "قبل المباراة", "تذكير قبل البداية بربع ساعة"),
-        ("line", "التشكيلة الرسمية", "أوّل ما تنزل، عادةً قبل المباراة بساعة"),
-        ("ko", "بداية المباراة", "صفّارة البداية"),
-        ("goal", "الأهداف", "اسم اللاعب والدقيقة والنتيجة، وركلات الجزاء الضائعة"),
-        ("var", "إلغاء هدف", "إذا الـVAR لغى هدف ورجعت النتيجة"),
-        ("red", "البطاقات الحمراء", "الطرد مع اسم اللاعب"),
-        ("half", "الاستراحة والشوط الثاني", "نتيجة الشوط الأوّل وبداية الثاني"),
-        ("ft", "النتيجة النهائيّة", "صفّارة النهاية والفائز"),
-    ]
+    nonisolated static var KINDS: [(String, String, String)] { [
+        ("pre", L("قبل المباراة", "Before kick-off"), L("تذكير قبل البداية بربع ساعة", "Reminder 15 minutes before kick-off")),
+        ("line", L("التشكيلة الرسمية", "Confirmed lineups"), L("أوّل ما تنزل، عادةً قبل المباراة بساعة", "As soon as they're out, usually an hour before")),
+        ("ko", L("بداية المباراة", "Kick-off"), L("صفّارة البداية", "The opening whistle")),
+        ("goal", L("الأهداف", "Goals"), L("اسم اللاعب والدقيقة والنتيجة، وركلات الجزاء الضائعة", "Scorer, minute and score, plus missed penalties")),
+        ("var", L("إلغاء هدف", "Disallowed goals"), L("إذا الـVAR لغى هدف ورجعت النتيجة", "When VAR rules out a goal")),
+        ("red", L("البطاقات الحمراء", "Red cards"), L("الطرد مع اسم اللاعب", "Sending-offs with the player's name")),
+        ("half", L("الاستراحة والشوط الثاني", "Half-time & second half"), L("نتيجة الشوط الأوّل وبداية الثاني", "Half-time score and second-half start")),
+        ("ft", L("النتيجة النهائيّة", "Full-time"), L("صفّارة النهاية والفائز", "Final whistle and result")),
+    ] }
 
     struct P: Codable, Identifiable, Hashable { var id, slug: String; var date: Date; var h, a, hl, al, why: String }
 
@@ -59,7 +59,7 @@ final class Alerts: ObservableObject {
         let f = Store.shared.favs
         if f.contains(m.h.id) { return m.h.name }
         if f.contains(m.a.id) { return m.a.name }
-        if Store.shared.reminds.contains(m.id) { return "مباراة تتابعها" }
+        if Store.shared.reminds.contains(m.id) { return L("مباراة تتابعها", "Match you follow") }
         if leagues.contains(m.slug) { return LNAME[m.slug] ?? "" }
         return nil
     }
@@ -110,10 +110,10 @@ final class Alerts: ObservableObject {
         let now = Date()
         for p in list.filter({ $0.date > now }).prefix(28) {
             if on("pre"), p.date.addingTimeInterval(-900) > now.addingTimeInterval(20) {
-                await add("pre_" + p.id, p, "⏰ تبدأ بعد ربع ساعة", "\(p.h) × \(p.a)\n\(LNAME[p.slug] ?? "")", at: p.date.addingTimeInterval(-900), sound: "n90_pa.wav")
+                await add("pre_" + p.id, p, L("⏰ تبدأ بعد ربع ساعة", "⏰ Kick-off in 15 minutes"), "\(p.h) × \(p.a)\n\(LNAME[p.slug] ?? "")", at: p.date.addingTimeInterval(-900), sound: "n90_pa.wav")
             }
             if on("ko") {
-                await add("ko_" + p.id, p, "🟢 انطلقت المباراة", "\(p.h) × \(p.a)", at: p.date, sound: "n90_ko.wav")
+                await add("ko_" + p.id, p, L("🟢 انطلقت المباراة", "🟢 Kick-off"), "\(p.h) × \(p.a)", at: p.date, sound: "n90_ko.wav")
             }
         }
     }
@@ -155,9 +155,9 @@ final class Alerts: ObservableObject {
     func demo() async {
         await checkAuth()
         if !allowed { guard await ask() else { return } }
-        let p = P(id: "demo", slug: "", date: Date(), h: "فريقك", a: "الخصم", hl: "", al: "", why: "")
-        let n = content(p, "⚽ هدف! فريقك", "فريقك 2 - 1 الخصم\nهذا تنبيه تجريبي · 90'", sound: "n90_goal2.wav")
-        n.subtitle = "تجربة"; n.userInfo = [:]
+        let p = P(id: "demo", slug: "", date: Date(), h: L("فريقك", "Your team"), a: L("الخصم", "Opponent"), hl: "", al: "", why: "")
+        let n = content(p, L("⚽ هدف! فريقك", "⚽ Goal! Your team"), L("فريقك 2 - 1 الخصم\nهذا تنبيه تجريبي · 90'", "Your team 2 - 1 Opponent\nThis is a test alert · 90'"), sound: "n90_goal2.wav")
+        n.subtitle = L("تجربة", "Test"); n.userInfo = [:]
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "demo_" + UUID().uuidString, content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)))
     }
 
@@ -237,7 +237,7 @@ final class Alerts: ObservableObject {
                     o["line"] = true
                     let fm = r.prefix(2).map { $0.s("formation") }
                     let sub = fm.allSatisfy({ !$0.isEmpty }) ? "\(m.h.name) (\(fm[0])) × \(m.a.name) (\(fm[1]))" : "\(m.h.name) × \(m.a.name)"
-                    await post(p, "line", "📋 التشكيلة الرسميّة نزلت", "\(sub)\nتبدأ \(hm(m.date))", logo: m.h.logo)
+                    await post(p, "line", L("📋 التشكيلة الرسميّة نزلت", "📋 Lineups are out"), L("\(sub)\nتبدأ \(hm(m.date))", "\(sub)\nKick-off \(hm(m.date))"), logo: m.h.logo)
                 }
             }
         }
@@ -247,7 +247,7 @@ final class Alerts: ObservableObject {
             let pend = await UNUserNotificationCenter.current().pendingNotificationRequests().map { $0.identifier }
             let deliv = await UNUserNotificationCenter.current().deliveredNotifications().map { $0.request.identifier }
             if pend.contains("ko_" + p.id) { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["ko_" + p.id]) }
-            if !deliv.contains("ko_" + p.id) { await post(p, "ko", "🟢 انطلقت المباراة", "\(m.h.name) × \(m.a.name)", logo: m.h.logo) }
+            if !deliv.contains("ko_" + p.id) { await post(p, "ko", L("🟢 انطلقت المباراة", "🟢 Kick-off"), "\(m.h.name) × \(m.a.name)", logo: m.h.logo) }
         }
 
         let fresh = keys.filter { !seen.contains($0.0) }
@@ -259,31 +259,31 @@ final class Alerts: ObservableObject {
             if goals.count == 1 && h > ph && a == pa { home = true } else if goals.count == 1 && a > pa && h == ph { home = false } else { home = tid == m.h.id }
             let team = home ? m.h : m.a
             let who = g.2?.s("displayName") ?? ""
-            let tag = d.b("ownGoal") ? " (هدف عكسي)" : d.b("penaltyKick") ? " (ركلة جزاء)" : ""
+            let tag = d.b("ownGoal") ? L(" (هدف عكسي)", " (own goal)") : d.b("penaltyKick") ? L(" (ركلة جزاء)", " (penalty)") : ""
             let line = [who + tag, clk(d)].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " · ")
-            await post(p, "goal", "⚽ هدف! \(team.name)", "\(score(m))\n\(line)", logo: team.logo, key: "g\(i)\(clv(d))")
+            await post(p, "goal", L("⚽ هدف! \(team.name)", "⚽ Goal! \(team.name)"), "\(score(m))\n\(line)", logo: team.logo, key: "g\(i)\(clv(d))")
         }
         if goals.isEmpty && h + a > ph + pa && m.state == "in" {   // النتيجة تغيّرت قبل ما توصل تفاصيل الهدف
             let team = h > ph ? m.h : m.a
-            await post(p, "goal", "⚽ هدف! \(team.name)", score(m), logo: team.logo, key: "s\(h)-\(a)")
+            await post(p, "goal", L("⚽ هدف! \(team.name)", "⚽ Goal! \(team.name)"), score(m), logo: team.logo, key: "s\(h)-\(a)")
         }
         for g in fresh where g.1.b("penaltyKick") && !g.1.b("scoringPlay") && (g.1.o("type")?.s("text") ?? "").range(of: "Miss|Saved", options: [.regularExpression, .caseInsensitive]) != nil {
             let team = g.1.o("team")?.s("id") == m.a.id ? m.a : m.h
-            await post(p, "goal", "❌ ضاعت ركلة جزاء · \(team.name)", "\(g.2?.s("displayName") ?? "") \(clk(g.1))\n\(score(m))", logo: team.logo, sound: "default", key: "pm\(clv(g.1))")
+            await post(p, "goal", L("❌ ضاعت ركلة جزاء · \(team.name)", "❌ Penalty missed · \(team.name)"), "\(g.2?.s("displayName") ?? "") \(clk(g.1))\n\(score(m))", logo: team.logo, sound: "default", key: "pm\(clv(g.1))")
         }
         for g in fresh where g.1.b("redCard") {
             let team = g.1.o("team")?.s("id") == m.a.id ? m.a : m.h
-            await post(p, "red", "🟥 طرد · \(team.name)", "\(g.2?.s("displayName") ?? "") \(clk(g.1))\n\(score(m))", logo: team.logo, key: "r\(clv(g.1))")
+            await post(p, "red", L("🟥 طرد · \(team.name)", "🟥 Red card · \(team.name)"), "\(g.2?.s("displayName") ?? "") \(clk(g.1))\n\(score(m))", logo: team.logo, key: "r\(clv(g.1))")
         }
-        if h + a < ph + pa && m.state != "pre" { await post(p, "var", "📺 VAR · انلغى الهدف", "بعد مراجعة الفيديو رجعت النتيجة: \(score(m))", logo: m.h.logo, key: "v\(h)-\(a)") }
+        if h + a < ph + pa && m.state != "pre" { await post(p, "var", L("📺 VAR · انلغى الهدف", "📺 VAR · Goal disallowed"), L("بعد مراجعة الفيديو رجعت النتيجة: \(score(m))", "Score after VAR review: \(score(m))"), logo: m.h.logo, key: "v\(h)-\(a)") }
 
         let ht = m.sname.contains("HALFTIME"), wasHt = psn.contains("HALFTIME")
-        if ht && !wasHt { await post(p, "half", "⏸ نهاية الشوط الأوّل", score(m), logo: m.h.logo, key: "ht") }
-        if wasHt && !ht && m.state == "in" { await post(p, "half", "▶️ بدأ الشوط الثاني", score(m), logo: m.h.logo, sound: "n90_ko.wav", key: "2h") }
+        if ht && !wasHt { await post(p, "half", L("⏸ نهاية الشوط الأوّل", "⏸ Half-time"), score(m), logo: m.h.logo, key: "ht") }
+        if wasHt && !ht && m.state == "in" { await post(p, "half", L("▶️ بدأ الشوط الثاني", "▶️ Second half underway"), score(m), logo: m.h.logo, sound: "n90_ko.wav", key: "2h") }
         if m.state == "post" && ps != "post" {
-            let res = h > a ? "فاز \(m.h.name)" : a > h ? "فاز \(m.a.name)" : "تعادل"
-            let ex = (m.sname + m.detail).range(of: "AET|PEN|SHOOTOUT", options: .regularExpression) != nil ? " بعد الإضافيّ" : ""
-            await post(p, "ft", "🏁 انتهت المباراة\(ex)", "\(score(m))\n\(res)", logo: a > h ? m.a.logo : m.h.logo)
+            let res = h > a ? L("فاز \(m.h.name)", "\(m.h.name) win") : a > h ? L("فاز \(m.a.name)", "\(m.a.name) win") : L("تعادل", "Draw")
+            let ex = (m.sname + m.detail).range(of: "AET|PEN|SHOOTOUT", options: .regularExpression) != nil ? L(" بعد الإضافيّ", " (AET)") : ""
+            await post(p, "ft", L("🏁 انتهت المباراة\(ex)", "🏁 Full-time\(ex)"), "\(score(m))\n\(res)", logo: a > h ? m.a.logo : m.h.logo)
             o["done"] = true
         }
 
@@ -317,7 +317,7 @@ final class Alerts: ObservableObject {
 
     /* زرّ «اكتم هالمباراة» بالإشعار */
     nonisolated static func categories() {
-        let mute = UNNotificationAction(identifier: "mute", title: "اكتم هالمباراة", options: [])
+        let mute = UNNotificationAction(identifier: "mute", title: L("اكتم هالمباراة", "Mute this match"), options: [])
         UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "match", actions: [mute], intentIdentifiers: [], options: [])])
     }
 }

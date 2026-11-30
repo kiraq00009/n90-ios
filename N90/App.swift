@@ -44,6 +44,7 @@ struct N90App: App {
     @Environment(\.scenePhase) private var phase
     @State private var ready = false
     @State private var splash = true
+    @AppStorage("n90_lang") private var lang = ""     // 2.7.0: تغيير اللغة يعيد بناء الواجهة كلّها (.id)
     init() {
         UNUserNotificationCenter.current().delegate = Nav.shared
         Alerts.categories()
@@ -69,9 +70,10 @@ struct N90App: App {
                     }
                 } else { SplashView { withAnimation(.easeOut(duration: 0.35)) { splash = false } } }
             }
+            .id(lang)
             .environmentObject(store).environmentObject(nav).environmentObject(acc).environmentObject(al)
-            .environment(\.layoutDirection, .rightToLeft)
-            .environment(\.locale, AR)
+            .environment(\.layoutDirection, Lang.dir)
+            .environment(\.locale, Lang.locale)
             .preferredColorScheme(.dark)
             .task {
                 // أسماء الأندية بالعربيّ: ننتظرها 4 ثواني كحدّ أقصى حتى ما تعلگ الشاشة
@@ -106,20 +108,20 @@ struct Root: View {
             NavigationStack(path: $nav.path) {
                 MatchesView().background(C.turf).toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { dest($0) }
-            }.tabItem { Label("المباريات", systemImage: "calendar") }.tag("m")
+            }.tabItem { Label(L("المباريات", "Matches"), systemImage: "calendar") }.tag("m")
             NavigationStack {
                 ReelsView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
-            }.tabItem { Label("أهداف", systemImage: "star.fill") }.tag("g")
+            }.tabItem { Label(L("أهداف", "Goals"), systemImage: "star.fill") }.tag("g")
             NavigationStack { TablesView().toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("الترتيب", systemImage: "list.number") }.tag("t")
+                .tabItem { Label(L("الترتيب", "Standings"), systemImage: "list.number") }.tag("t")
             SiteView(start: "#/live").id("live" + acc.token).background(C.turf)
-                .tabItem { Label("البثّ", systemImage: "play.fill") }.tag("live")
+                .tabItem { Label(L("البثّ", "Live TV"), systemImage: "play.fill") }.tag("live")
             NavigationStack {
                 NewsView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
-            }.tabItem { Label("الأخبار", systemImage: "newspaper") }.tag("n")
+            }.tabItem { Label(L("الأخبار", "News"), systemImage: "newspaper") }.tag("n")
             NavigationStack {
                 AccountView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
-            }.tabItem { Label("ملفّي", systemImage: "person.crop.circle") }.tag("me")
+            }.tabItem { Label(L("ملفّي", "Profile"), systemImage: "person.crop.circle") }.tag("me")
         }
         .tint(C.brand)
         // روابط الودجت ونشاط شاشة القفل: n90://m/slug/id
@@ -141,6 +143,13 @@ struct Root: View {
         case let .site(p): SiteView(start: p).id(p + acc.token).background(C.turf).navigationBarTitleDisplayMode(.inline)
         }
     }
+}
+
+/* 2.7.0: تبديل اللغة — نحفظها (الـ@AppStorage بالـApp يعيد بناء الواجهة) ونحدّث اللي محفوظ خارج الواجهة */
+func switchLang(_ en: Bool) {
+    UserDefaults.standard.set(en ? "en" : "ar", forKey: Lang.key)
+    Alerts.categories()
+    Task { @MainActor in await Alerts.shared.replan() }
 }
 
 /* صفحة البثّ: نوقف الفيديو لمّا تطلع من التبويب، ولمّا ترجع يكمّل (وإذا تأخّر كلش يقفز للّحظة الحيّة) */
