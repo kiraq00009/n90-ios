@@ -171,12 +171,41 @@ func dayLong(_ d: Date) -> String { fmt(d, "EEEE d MMMM") }
 
 /* مباريات يوم: أيّام ESPN بتوقيت أمريكا، فنجيب يومنا واليوم اللي قبله ونفلتر حسب يومنا المحلّي */
 /* 2.3.0: كانت كلّها على الخيط الرئيسيّ (@MainActor) فتحليل ~38 ردّ كان يعلّگ التمرير وقت التحديث؛ هسّه بالخلفيّة */
+private func fetchDayOne(_ days: [String], _ ttl: TimeInterval) async -> [(String, [J]?, String)]? {
+    let site = Net.SITE
+    let want: Set<String> = Set(LEAGUES.map { $0.0 })
+    let parts: [[(String, [J]?, String)]?] = await withTaskGroup(of: [(String, [J]?, String)]?.self) { g in
+        for day in days {
+            g.addTask {
+                guard let j = try? await Net.json("\(site)/90min/social/sb?d=\(day)", ttl: ttl) else { return nil }
+                guard let lg = j["lg"] as? [String: Any] else { return nil }
+                var out: [(String, [J]?, String)] = []
+                for (k, v) in lg {
+                    guard want.contains(k), let L = v as? J else { continue }
+                    let evs = L["events"] as? [J]
+                    out.append((k, evs, L.s("logo")))
+                }
+                return out
+            }
+        }
+        var all: [[(String, [J]?, String)]?] = []
+        for await r in g { all.append(r) }
+        return all
+    }
+    var merged: [(String, [J]?, String)] = []
+    var ok = false
+    for p in parts { if let p { ok = true; merged.append(contentsOf: p) } }
+    return ok ? merged : nil
+}
+
 func fetchDay(_ off: Int) async throws -> [Match] {
     let d = dayStart(off), dEnd = d.addingTimeInterval(86400)
     let days = [ymd(dayStart(off - 1)), ymd(d)]
     let ttl: TimeInterval = off == 0 ? 15 : 120
     let api = Net.API
-    let res: [(String, [J]?, String)] = await withTaskGroup(of: (String, [J]?, String).self) { g in
+    // 2.6.0: اليوم كلّه بطلب واحد من السيرفر (قبل ~38 طلب وننتظر أبطأها)؛ إذا فشل نرجع للطريقة القديمة
+    let one = await fetchDayOne(days, ttl)
+    let res: [(String, [J]?, String)] = one != nil ? one! : await withTaskGroup(of: (String, [J]?, String).self) { g in
         for (slug, _) in LEAGUES { for day in days {
             g.addTask {
                 guard let j = try? await Net.json("\(api)/site/v2/sports/soccer/\(slug)/scoreboard?dates=\(day)", ttl: ttl) else { return (slug, nil, "") }
