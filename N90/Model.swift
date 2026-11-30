@@ -207,7 +207,7 @@ struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: Str
 struct Stat: Hashable { var label, h, a: String; var hv, av: Double }
 struct Player: Hashable { var num, name, pos: String; var starter: Bool; var place: Int; var id = ""; var short = ""; var subIn = false }
 struct Lineup { var formation: String; var players: [Player] }
-struct Detail { var m: Match; var events: [Ev]; var stats: [Stat]; var home, away: Lineup?; var mom: Mom? = nil }
+struct Detail { var m: Match; var events: [Ev]; var stats: [Stat]; var home, away: Lineup?; var mom: Mom? = nil; var h2h: H2h? = nil; var form: [FormT] = []; var raw: [String: (String, String)] = [:] }
 /* 2.5: ضغط المباراة — وزن التسديدات/الركنيّات/الأهداف كلّ ٥ دقايق (نفس الموقع) */
 struct Mom { var h, a: [Double]; var goals: [(Double, Bool)]; var nb: Int }
 private let MOMW: [String: Double] = ["shot-on-target": 3, "shot-off-target": 1.5, "shot-blocked": 1.2, "shot-hit-woodwork": 2.5, "corner-awarded": 1,
@@ -296,7 +296,9 @@ func fetchDetail(_ slug: String, _ id: String) async throws -> Detail {
             return (a.starter ? a.place : 99) < (b.starter ? b.place : 99)
         })
     }
-    return Detail(m: m, events: evs, stats: stats, home: lineup(hid), away: lineup(m.a.id), mom: momOf(d, comp, m.state))
+    var raw: [String: (String, String)] = [:]
+    for k in ["possessionPct", "shotsOnTarget", "totalShots"] { if let h = hs[k], let a = asx[k] { raw[k] = (h, a) } }
+    return Detail(m: m, events: evs, stats: stats, home: lineup(hid), away: lineup(m.a.id), mom: momOf(d, comp, m.state), h2h: h2hOf(d, m), form: formOf(d), raw: raw)
 }
 
 /* ——— الترتيب ——— */
@@ -389,5 +391,37 @@ func ago(_ t: Date) -> String {
     case ..<1440: return "قبل \(m / 60) ساعات"
     case ..<2880: return "أمس"
     default: return "قبل \(m / 1440) أيّام"
+    }
+}
+
+/* ——— 2.5.2: المواجهات المباشرة + آخر خمس — نفس الموقع ——— */
+struct H2g: Hashable { var date: Date; var hn, an: String; var hs, aS: Int }
+struct H2h { var w, d, l, gf, ga: Int; var games: [H2g] }
+struct FormG: Hashable { var res, opp, logo: String; var away: Bool; var score: String }
+struct FormT: Hashable { var name, logo: String; var games: [FormG] }
+func h2hOf(_ d: J, _ m: Match) -> H2h? {
+    guard let ss = d.a("seasonseries").first(where: { $0.s("type") == "head-to-head" }) else { return nil }
+    var L: [(H2g, Bool)] = []
+    for e in ss.a("events") {
+        if e.s("status") != "post" || e.s("id") == m.id { continue }
+        let cs = e.a("competitors")
+        guard let H = cs.first(where: { $0.s("homeAway") == "home" }), let A = cs.first(where: { $0.s("homeAway") == "away" }),
+              let hs = Int(H.s("score")), let aS = Int(A.s("score")) else { continue }
+        func nm(_ c: J) -> String { let id = c.o("team")?.s("id") ?? ""; return id == m.h.id ? m.h.name : id == m.a.id ? m.a.name : Teams.ar(c.o("team")) }
+        L.append((H2g(date: iso(e.s("date")), hn: nm(H), an: nm(A), hs: hs, aS: aS), H.o("team")?.s("id") == m.h.id))
+    }
+    L.sort { $0.0.date > $1.0.date }; L = Array(L.prefix(6))
+    if L.isEmpty { return nil }
+    var w = 0, dr = 0, l = 0, gf = 0, ga = 0
+    for (g, mineHome) in L { let me = mineHome ? g.hs : g.aS, op = mineHome ? g.aS : g.hs; gf += me; ga += op; if me > op { w += 1 } else if me < op { l += 1 } else { dr += 1 } }
+    return H2h(w: w, d: dr, l: l, gf: gf, ga: ga, games: L.map { $0.0 })
+}
+func formOf(_ d: J) -> [FormT] {
+    d.a("lastFiveGames").compactMap { t -> FormT? in
+        guard let tm = t.o("team") else { return nil }
+        let lg = tm.s("logo").isEmpty ? (tm.a("logos").first?.s("href") ?? "") : tm.s("logo")
+        let gs = t.a("events").map { e -> FormG in let o = e.o("opponent") ?? [:]
+            return FormG(res: e.s("gameResult"), opp: Teams.ar(o), logo: img(o.s("logo")), away: e.s("atVs") == "@", score: e.s("score")) }
+        return gs.isEmpty ? nil : FormT(name: Teams.ar(tm), logo: img(lg), games: gs)
     }
 }
