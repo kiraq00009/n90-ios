@@ -1,4 +1,7 @@
 import SwiftUI
+import AVKit
+
+struct ClipURL: Identifiable { let url: URL; var id: String { url.absoluteString } }
 
 struct DetailView: View {
     let slug: String; let id: String; let preview: Match?
@@ -7,6 +10,7 @@ struct DetailView: View {
     @State private var d: Detail? = nil
     @State private var err = false
     @State private var tab = "ev"
+    @State private var clip: ClipURL? = nil
 
     var body: some View {
         let m = d?.m ?? preview
@@ -36,6 +40,7 @@ struct DetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $clip) { c in ClipPlayer(url: c.url) }
         .task {
             while !Task.isCancelled {
                 do { d = try await fetchDetail(slug, id); err = false } catch { if d == nil { err = true } }
@@ -84,6 +89,16 @@ struct DetailView: View {
                     if let pid = e.ids.first, !pid.isEmpty {
                         NavigationLink(value: Route.player(pid)) { EventRow(e: e).contentShape(Rectangle()) }.buttonStyle(.plain)
                     } else { EventRow(e: e) }
+                    if !e.clip.isEmpty, let u = URL(string: e.clip) {
+                        HStack {
+                            if !e.home { Spacer(minLength: 0) }
+                            Button { clip = ClipURL(url: u) } label: {
+                                HStack(spacing: 4) { Image(systemName: "play.fill").font(.system(size: 10)); Text("شوف الهدف").font(rx(12, .semibold)) }
+                                    .foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(C.brand))
+                            }.buttonStyle(.plain)
+                            if e.home { Spacer(minLength: 0) }
+                        }.padding(.horizontal, 14).padding(.bottom, 10)
+                    }
                 } } }.padding(.horizontal, 12)
             }
         case "st":
@@ -413,5 +428,16 @@ struct EvFace: View {
         if e.kind == "goal", !e.og, let id = e.ids.first, let u = pimgURL(id, e.who) {
             AsyncImage(url: u) { ph in if let i = ph.image { i.resizable().scaledToFill().frame(width: 28, height: 28).clipShape(Circle()) } else { EmptyView() } }
         }
+    }
+}
+
+/* مشغّل كليب الهدف */
+struct ClipPlayer: View {
+    let url: URL
+    @State private var p: AVPlayer? = nil
+    var body: some View {
+        VideoPlayer(player: p).ignoresSafeArea().background(Color.black)
+            .onAppear { let x = AVPlayer(url: url); p = x; x.play() }
+            .onDisappear { p?.pause() }
     }
 }

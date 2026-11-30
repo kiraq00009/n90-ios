@@ -203,7 +203,7 @@ func fetchDay(_ off: Int) async throws -> [Match] {
 }
 
 /* ——— تفاصيل المباراة ——— */
-struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: String; var ids: [String] = []; var og = false }
+struct Ev: Hashable { var min, kind: String; var home: Bool; var who, extra: String; var ids: [String] = []; var og = false; var clip = "" }
 struct Stat: Hashable { var label, h, a: String; var hv, av: Double }
 struct Player: Hashable { var num, name, pos: String; var starter: Bool; var place: Int; var id = ""; var short = ""; var subIn = false }
 struct Lineup { var formation: String; var players: [Player] }
@@ -269,6 +269,7 @@ func fetchDetail(_ slug: String, _ id: String) async throws -> Detail {
         if kind == "sub", names.count > 1 { extra = "طلع \(names[1])" }
         evs.append(Ev(min: e.o("clock")?.s("displayValue") ?? "", kind: kind, home: e.o("team")?.s("id") == hid, who: names.first ?? e.s("shortText"), extra: extra, ids: ids, og: ty.contains("own")))
     }
+    evs = withClips(d, evs)
     let bt = d.o("boxscore")?.a("teams") ?? []
     func teamStats(_ tid: String) -> [String: String] {
         guard let t = bt.first(where: { $0.o("team")?.s("id") == tid }) else { return [:] }
@@ -424,4 +425,33 @@ func formOf(_ d: J) -> [FormT] {
             return FormG(res: e.s("gameResult"), opp: Teams.ar(o), logo: img(o.s("logo")), away: e.s("atVs") == "@", score: e.s("score")) }
         return gs.isEmpty ? nil : FormT(name: Teams.ar(tm), logo: img(lg), games: gs)
     }
+}
+
+/* فيديو الهدف بالضبط (2.5.2): كليب OnePlay من ESPN (لاليغا) يرتبط بهدفه — نفس الموقع */
+private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
+func withClips(_ d: J, _ evs: [Ev]) -> [Ev] {
+    struct V { let src, hay, at: String }
+    let V0: [V] = d.a("videos").compactMap { v in
+        guard v.o("tracking")?.s("coverageType") == "OnePlay" else { return nil }
+        let s = v.o("links")?.o("source"); let hd = s?.o("HD")?.s("href") ?? ""; let src = hd.isEmpty ? (s?.s("href") ?? "") : hd
+        guard src.range(of: #"^https://[\w.-]+\.(akamaized\.net|espncdn\.com)/"#, options: .regularExpression) != nil else { return nil }
+        return V(src: src, hay: v.s("headline") + " " + v.s("description"), at: v.s("originalPublishDate"))
+    }.sorted { $0.at < $1.at }
+    let G = evs.indices.filter { evs[$0].kind == "goal" && !evs[$0].og && !evs[$0].who.isEmpty }
+    if V0.isEmpty || G.isEmpty { return evs }
+    var out: [Int: String] = [:]
+    for v in V0 {
+        let hay = fold(v.hay); var best: String? = nil; var bi = Int.max
+        for g in G {
+            let ws = fold(evs[g].who).components(separatedBy: CharacterSet(charactersIn: " -")).filter { $0.count > 2 }
+            let i = ws.map { w -> Int in if let r = hay.range(of: w) { return hay.distance(from: hay.startIndex, to: r.lowerBound) }; return Int.max }.min() ?? Int.max
+            if i < bi { bi = i; best = evs[g].who }
+        }
+        guard let b = best else { continue }
+        let mine = G.filter { evs[$0].who == b && out[$0] == nil }
+        var pick: Int? = nil
+        if let r = v.hay.range(of: #"(\d{1,3})'"#, options: .regularExpression) { let mm = v.hay[r].dropLast(); pick = mine.first { String(evs[$0].min.prefix { $0.isNumber }) == mm } }
+        if let e = pick ?? mine.first { out[e] = v.src }
+    }
+    var r = evs; for (i, s) in out { r[i].clip = s }; return r
 }
