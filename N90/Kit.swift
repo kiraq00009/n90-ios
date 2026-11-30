@@ -147,6 +147,7 @@ struct PitchCard: View {
                                 let inn = bad[p.id]?.first { $0.0 == "in" }
                                 HStack(spacing: 6) {
                                     Text(p.num).font(anton(14)).foregroundStyle(p.subIn ? C.chalk : C.dim).frame(width: 28, alignment: .leading)
+                                    Circle().fill(C.line).frame(width: 26, height: 26).overlay(PFace(id: p.id, name: p.name))
                                     Text(p.name).font(rx(13, p.subIn ? .semibold : .regular)).foregroundStyle(p.subIn ? C.chalk : C.dim).lineLimit(1)
                                     Spacer()
                                     ForEach(Array((bad[p.id] ?? []).filter { $0.0 != "in" && $0.0 != "out" }.enumerated()), id: \.offset) { _, b in pitchBadge(b.0, b.1) }
@@ -183,6 +184,7 @@ private struct PitchPlayer: View {
             Circle().fill(bg).frame(width: 32, height: 32)
                 .overlay(Circle().stroke(.white.opacity(0.55), lineWidth: 1.5))
                 .overlay(Text(p.num).font(anton(14)).foregroundStyle(ink))
+                .overlay(PFace(id: p.id, name: p.name))
                 .overlay(alignment: .topTrailing) {
                     HStack(spacing: 1) { ForEach(Array(b.filter { $0.0 != "in" }.prefix(3).enumerated()), id: \.offset) { _, x in pitchBadge(x.0, x.1) } }.offset(x: 10, y: -4)
                 }

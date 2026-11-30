@@ -431,6 +431,21 @@ func loadPlayer(_ id: String) async throws -> PInfo {
                  tcol: Color(hex: hv), tlum: lum(rgb), facts: facts, totals: totals, cols: C0.map { $0.1 }, splits: rows, games: games)
 }
 
+/* 2026-11-30 صور اللاعبين من خادمنا (ESPN/ويكيبيديا مخزّنة). فوق الرقم: إذا ما إله صورة يبقى الرقم ظاهر */
+func pimgURL(_ id: String, _ name: String) -> URL? {
+    guard !id.isEmpty, id.allSatisfy({ $0.isNumber }) else { return nil }
+    let n = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+    return URL(string: "\(Net.SITE)/90min/social/pimg/\(id).jpg?n=\(n)")
+}
+struct PFace: View {
+    let id: String; let name: String
+    var body: some View {
+        if let u = pimgURL(id, name) {
+            AsyncImage(url: u) { ph in if let i = ph.image { i.resizable().scaledToFill() } else { Color.clear } }.clipShape(Circle())
+        }
+    }
+}
+
 struct PlayerView: View {
     let id: String
     @State private var p: PInfo? = nil
@@ -454,7 +469,7 @@ struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 14) {
                         Text(q.jersey.isEmpty ? "—" : q.jersey).font(anton(34)).foregroundStyle(ink).frame(width: 74, height: 74)
-                            .background(Circle().fill(ink.opacity(0.14))).overlay(Circle().stroke(ink.opacity(0.5), lineWidth: 2))
+                            .background(Circle().fill(ink.opacity(0.14))).overlay(PFace(id: id, name: q.name)).overlay(Circle().stroke(ink.opacity(0.5), lineWidth: 2))
                         VStack(alignment: .leading, spacing: 2) {
                             if !q.team.isEmpty { HStack(spacing: 6) { Logo(url: q.teamLogo, size: 18); Text(q.team).font(rx(13, .semibold)).foregroundStyle(ink.opacity(0.85)) } }
                             Text(q.name).font(rx(22, .heavy)).foregroundStyle(ink).lineLimit(2)
