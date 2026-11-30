@@ -107,6 +107,9 @@ struct Root: View {
                 MatchesView().background(C.turf).toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { dest($0) }
             }.tabItem { Label("المباريات", systemImage: "calendar") }.tag("m")
+            NavigationStack {
+                ReelsView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
+            }.tabItem { Label("أهداف", systemImage: "star.fill") }.tag("g")
             NavigationStack { TablesView().toolbar(.hidden, for: .navigationBar) }
                 .tabItem { Label("الترتيب", systemImage: "list.number") }.tag("t")
             SiteView(start: "#/live").id("live" + acc.token).background(C.turf)
