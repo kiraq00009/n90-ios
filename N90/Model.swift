@@ -179,6 +179,7 @@ private func fetchDayOne(_ days: [String], _ ttl: TimeInterval) async -> [(Strin
             g.addTask {
                 guard let j = try? await Net.json("\(site)/90min/social/sb?d=\(day)", ttl: ttl) else { return nil }
                 guard let lg = j["lg"] as? [String: Any] else { return nil }
+                if lg.isEmpty && !((j["fail"] as? [Any]) ?? []).isEmpty { return nil }
                 var out: [(String, [J]?, String)] = []
                 for (k, v) in lg {
                     guard want.contains(k), let L = v as? J else { continue }
