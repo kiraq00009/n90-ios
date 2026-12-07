@@ -11,13 +11,24 @@ enum Route: Hashable {
 }
 
 /* إشعار التذكير لمّا ينداس يفتح المباراة */
+private let SITEBASE = Net.SITE
 final class Nav: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = Nav()
-    @Published var tab = UserDefaults.standard.string(forKey: "tab") ?? "m" {   // -tab n لصور الاختبار
+    @Published var tab = UserDefaults.standard.string(forKey: "tab") ?? (UserDefaults.standard.string(forKey: "n90mode") == "full" ? "m" : "live") {   // -tab n لصور الاختبار
         // 2.3.0: البثّ يوقف لمّا تطلع من تبويبه (قبل كان يضلّ يفكّ الفيديو بالخلفيّة ويثقّل ويسخّن)
         didSet { if oldValue != tab { if oldValue == "live" { LiveWeb.pause() }; if tab == "live" { LiveWeb.resume() } } }
     }
     @Published var path = NavigationPath()
+    /* 2.9.0 وضع «مشاهدة بس» (نفس مفتاح الموقع /90min/social/mode، المالك يقلبه من لوحة 90 دقيقة) */
+    @Published var watch = UserDefaults.standard.string(forKey: "n90mode") != "full"
+    @MainActor func refreshMode() async {
+        guard let u = URL(string: SITEBASE + "/90min/social/mode"),
+              let res = try? await URLSession.shared.data(from: u), (res.1 as? HTTPURLResponse)?.statusCode == 200,
+              let j = (try? JSONSerialization.jsonObject(with: res.0)) as? [String: Any] else { return }
+        let w = (j["mode"] as? String) != "full"
+        UserDefaults.standard.set(w ? "watch" : "full", forKey: "n90mode")
+        watch = w; if w && (tab == "m" || tab == "t") { tab = "live" }
+    }
     @Published var wantLogin = false
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([.banner, .sound, .list]) }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
@@ -27,7 +38,7 @@ final class Nav: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
                 Task { @MainActor in Alerts.shared.mute(id) }
             } else {
                 DispatchQueue.main.async {
-                    self.tab = "m"; var p = NavigationPath(); p.append(Route.match(slug, id, nil)); self.path = p
+                    self.tab = self.watch ? "live" : "m"; if self.watch { return }; var p = NavigationPath(); p.append(Route.match(slug, id, nil)); self.path = p
                 }
             }
         }
@@ -83,6 +94,7 @@ struct N90App: App {
             .task(id: phase) {
                 if phase == .background { Alerts.scheduleBG() }
                 guard phase == .active else { return }
+                await nav.refreshMode()
                 await al.checkAuth()
                 if acc.logged { _ = try? await acc.refresh() }
                 await al.replan()
@@ -105,15 +117,19 @@ struct Root: View {
     @State private var mePath = "#/me"
     var body: some View {
         TabView(selection: $nav.tab) {
+            if !nav.watch {
             NavigationStack(path: $nav.path) {
                 MatchesView().background(C.turf).toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { dest($0) }
             }.tabItem { Label(L("المباريات", "Matches"), systemImage: "calendar") }.tag("m")
+            }
             NavigationStack {
                 ReelsView().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { dest($0) }
             }.tabItem { Label(L("أهداف", "Goals"), systemImage: "star.fill") }.tag("g")
+            if !nav.watch {
             NavigationStack { TablesView().toolbar(.hidden, for: .navigationBar) }
                 .tabItem { Label(L("الترتيب", "Standings"), systemImage: "list.number") }.tag("t")
+            }
             SiteView(start: "#/live").id("live" + acc.token).background(C.turf)
                 .tabItem { Label(L("البثّ", "Live TV"), systemImage: "play.fill") }.tag("live")
             NavigationStack {
@@ -128,7 +144,7 @@ struct Root: View {
         .onOpenURL { u in
             guard u.scheme == "n90", u.host == "m" else { return }
             let p = u.pathComponents.filter { $0 != "/" }
-            guard p.count >= 2 else { return }
+            guard p.count >= 2, !nav.watch else { nav.tab = "live"; return }
             nav.tab = "m"; var np = NavigationPath(); np.append(Route.match(p[0], p[1], nil)); nav.path = np
         }
     }
